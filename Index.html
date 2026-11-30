@@ -49,14 +49,7 @@ Al detener, se descarga solo un <b>.webm</b> con tu mix y queda en el reproducto
 <div class="slider-row"><label>Cutoff</label><input type="range" id="cutoff" min="100" max="8000" value="2000"></div>
 <div class="slider-row"><label>Attack/Release</label><input type="range" id="attack" min="0" max="100" value="10"><input type="range" id="release" min="10" max="200" value="80"></div>
 <div class="keys" id="keys"></div><p style="font-size:12px;color:#aaa">Teclado PC: A S D F G H J K = blancas</p>
-<h3>🥁 Pads 808 — Cada pad con su sonido real</h3>
-<div style="display:flex;gap:8px;flex-wrap:wrap;font-size:13px;background:#1c1c33;padding:8px;border-radius:10px;margin-bottom:8px">
-<label>Pad Distortion <input type="range" id="padDist" min="0" max="100" value="15" style="width:80px"></label>
-<label>Pad Reverb <input type="range" id="padRev" min="0" max="100" value="25" style="width:80px"></label>
-<label>Pad Pitch <input type="range" id="padPitch" min="-12" max="12" value="0" style="width:80px"></label>
-<label>Pad Vol <input type="range" id="padVol" min="0" max="100" value="85" style="width:80px"></label>
-</div><div class="pads" id="pads"></div>
-<p style="font-size:12px;color:#aaa">Ahora sí: KICK 808 baja de pitch, SNARE es ruido + tono, HIHAT es ruido filtrado agudo, CLAP son 3 golpes, etc. Ya no son teclas disfrazadas.</p></div>
+<h3>🥁 Pads 808</h3><div class="pads" id="pads"></div></div>
 <div class="card"><h3>🎤 Autotune Pro</h3>
 <div class="slider-row"><label>Retune Speed</label><input type="range" id="retune" min="0" max="100" value="20"><b id="retuneVal">20</b></div>
 <div class="slider-row"><label>Humanize</label><input type="range" id="human" min="0" max="100" value="30"></div>
@@ -82,46 +75,7 @@ let keysEl=document.getElementById('keys'); for(let i=0;i<14;i++){ let d=documen
 document.addEventListener('keydown',e=>{ const map={a:0,s:2,d:4,f:5,g:7,h:9,j:11,k:12}; if(map[e.key]!=null) playNote(map[e.key]); });
 function setPreset(p){ const o=document.getElementById('osc'), c=document.getElementById('cutoff'); if(p=='lead'){o.value='sawtooth';c.value=3200} if(p=='bass'){o.value='square';c.value=500} if(p=='pad'){o.value='sine';c.value=1500} if(p=='pluck'){o.value='triangle';c.value=4000} if(p=='sub'){o.value='sine';c.value=200} alert('Preset: '+p); }
 const drums=['KICK 808','SNARE','HIHAT','CLAP','OPEN HAT','RIM','TOM','SHAKER','808 BASS','COWBELL','CRASH','PERC','VOCAL YEAH','ADLIB','FX RISER','KICK 2'];
-
-// ===== PADS CON SONIDO REAL - cada pad su síntesis propia, NO es una tecla =====
-function noiseBuffer(dur){
-  let b=ctx.createBuffer(1, ctx.sampleRate*dur, ctx.sampleRate);
-  let d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; return b;
-}
-function playPad(name){
-  init();
-  let t=ctx.currentTime;
-  let pitch=Math.pow(2, (+document.getElementById('padPitch').value)/12);
-  let vol=(+document.getElementById('padVol').value)/100;
-  let distAmt=(+document.getElementById('padDist').value)/100;
-  let revAmt=(+document.getElementById('padRev').value)/100;
-  // Bus de efectos del pad: distorsión + reverb simple con delay
-  let out=ctx.createGain(); out.gain.value=vol; out.connect(master);
-  if(distAmt>0.02){ let ws=ctx.createWaveShaper(); let curve=new Float32Array(256); for(let i=0;i<256;i++){ let x=i/128-1; curve[i]=Math.tanh(x*(1+distAmt*8)); } ws.curve=curve; out.disconnect(); out.connect(ws); ws.connect(master); }
-  let delay=ctx.createDelay(0.5); delay.delayTime.value=0.22; let fb=ctx.createGain(); fb.gain.value=revAmt*0.35; let wet=ctx.createGain(); wet.gain.value=revAmt; out.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(master);
-
-  function env(g,a,peak,dec){ g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(peak,t+a); g.gain.exponentialRampToValueAtTime(0.001,t+dec); }
-  function tone(type,f0,f1,dur,peak){ let o=ctx.createOscillator(), g=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f0*pitch,t); o.frequency.exponentialRampToValueAtTime(Math.max(20,f1*pitch),t+dur); env(g,0.002,peak,dur); o.connect(g); g.connect(out); o.start(t); o.stop(t+dur+0.05); }
-  function noise(dur,peak,filterType,freqVal,q=1){ let s=ctx.createBufferSource(); s.buffer=noiseBuffer(dur); let f=ctx.createBiquadFilter(); f.type=filterType; f.frequency.value=freqVal*pitch; f.Q.value=q; let g=ctx.createGain(); env(g,0.001,peak,dur); s.connect(f); f.connect(g); g.connect(out); s.start(t); s.stop(t+dur+0.05); }
-
-  if(name.includes('KICK')){ tone('sine', 150*pitch, 38, 0.45, 1.0); tone('sine', 60, 35, 0.35, 0.6); }
-  else if(name==='SNARE'){ noise(0.18, 0.7, 'highpass', 1200); tone('triangle', 190*pitch, 120, 0.12, 0.6); }
-  else if(name.includes('HIHAT')||name==='OPEN HAT'){ noise(name==='OPEN HAT'?0.35:0.06, 0.5, 'highpass', 7500); }
-  else if(name==='CLAP'){ [0,0.03,0.06,0.11].forEach(d=>{ let s=ctx.createBufferSource(); s.buffer=noiseBuffer(0.04); let f=ctx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=1200; let g=ctx.createGain(); g.gain.setValueAtTime(0,t+d); g.gain.linearRampToValueAtTime(0.6,t+d+0.005); g.gain.exponentialRampToValueAtTime(0.001,t+d+0.04); s.connect(f); f.connect(g); g.connect(out); s.start(t+d); }); }
-  else if(name==='RIM'){ tone('square', 900*pitch, 500, 0.04, 0.5); noise(0.03, 0.4, 'bandpass', 3000); }
-  else if(name==='TOM'){ tone('sine', 220*pitch, 80, 0.3, 0.9); }
-  else if(name==='SHAKER'){ noise(0.08, 0.35, 'highpass', 6000); }
-  else if(name==='808 BASS'){ tone('sine', 55*pitch, 32, 0.7, 1.0); }
-  else if(name==='COWBELL'){ tone('square', 800*pitch, 750, 0.18, 0.4); tone('square', 1200*pitch, 1100, 0.15, 0.3); }
-  else if(name==='CRASH'){ noise(0.8, 0.5, 'highpass', 4000); }
-  else if(name==='PERC'){ tone('triangle', 600*pitch, 300, 0.12, 0.5); noise(0.05, 0.3, 'bandpass', 2500); }
-  else if(name.includes('VOCAL')||name==='ADLIB'){ tone('sawtooth', 440*pitch, 880*pitch, 0.25, 0.3); tone('sine', 880*pitch, 440*pitch, 0.2, 0.2); }
-  else if(name.includes('FX')){ tone('sawtooth', 200, 2000*pitch, 0.8, 0.35); }
-  else { tone('sine', 100*pitch, 50, 0.3, 0.8); }
-  document.getElementById('masterVu').style.width=(50+Math.random()*40)+'%';
-}
-let padsEl=document.getElementById('pads'); drums.forEach((d,i)=>{ let el=document.createElement('div'); el.className='pad'; el.textContent=d; el.onclick=()=>{ playPad(d); el.classList.add('on'); setTimeout(()=>el.classList.remove('on'),200); }; padsEl.appendChild(el); });
-
+let padsEl=document.getElementById('pads'); drums.forEach((d,i)=>{ let el=document.createElement('div'); el.className='pad'; el.textContent=d; el.onclick=()=>{ init(); let o=ctx.createOscillator(), g=ctx.createGain(); o.frequency.value=i==0?55:i==1?180:800; o.type=i<2?'sine':'square'; g.gain.setValueAtTime(.5,ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.25); o.connect(g); g.connect(master); o.start(); o.stop(ctx.currentTime+.3); el.classList.add('on'); setTimeout(()=>el.classList.remove('on'),200); }; padsEl.appendChild(el); });
 let tracksEl=document.getElementById('tracks'); for(let i=1;i<=8;i++){ tracksEl.innerHTML+=`<div class="track"><b>Pista ${i}</b><button>M</button><button>S</button><button>●</button><input type="range" style="width:70px" value="75"><div class="vu" style="width:60px"><i></i></div></div>`; }
 async function toggleRec(){ init(); if(!isRec){ let s=await navigator.mediaDevices.getUserMedia({audio:true}); rec=new MediaRecorder(s); chunks=[]; rec.ondataavailable=e=>chunks.push(e.data); rec.onstop=()=>{ let b=new Blob(chunks,{type:'audio/webm'}); let u=URL.createObjectURL(b); new Audio(u).play(); alert('Toma grabada'); }; rec.start(); isRec=true; document.getElementById('status').textContent='● GRABANDO VOZ...'; } else { rec.stop(); isRec=false; document.getElementById('status').textContent='Toma lista'; } }
 function playAll(){ init(); document.getElementById('status').textContent='▶ Reproduciendo...'; } function stopAll(){ document.getElementById('status').textContent='⏹ Stop'; }
