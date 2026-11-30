@@ -56,7 +56,7 @@ button.recording{background:#ff2840!important;animation:pulse 1s infinite}@keyfr
 <span id="status">Listo</span>
 </div>
 <div class="instat"><span id="inDot" class="dot off"></span><b>Entrada</b><span id="inTxt">Cerrada · dale 🔌 Probar entrada</span><div class="vu inm" title="Nivel de tu micrófono"><i id="inVu"></i></div>
-<button id="btnTestIn" onclick="testInput()">🔌 Probar entrada</button><button onclick="testOutput()">🔊 Probar audífonos</button><label title="Al grabar con ● REC Voz te escuchas en los audífonos, con los efectos de la pista armada"><input type="checkbox" id="hearMe"> 🎧 Oírme al grabar</label></div>
+<button id="btnTestIn" onclick="testInput()">🔌 Probar entrada</button><button onclick="testOutput()">🔊 Probar audífonos</button><label title="Al grabar con ● REC Voz te escuchas en los audífonos, con los efectos de la pista armada"><input type="checkbox" id="hearMe"> 🎧 Oírme al grabar</label><label title="Evita que la pantalla se apague o el celular se bloquee mientras tienes CyberStudio abierto"><input type="checkbox" id="keepAwake"> ☀ Pantalla siempre encendida <b id="awakeSt" style="color:#778;font-weight:400"></b></label></div>
 <div class="grid">
 <div class="card"><h3>🎚️ Pistas (8)</h3><p class="hint">● arma la pista donde se graba o se importa. Toca la onda de arriba para moverte. Espacio = Play/Stop.</p><div id="tracks"></div><button onclick="addClip()">+ Importar Audio / Video</button> <button class="pink" onclick="edOpen(armed)">✂ Cortar pista armada</button><input type="file" id="fileInput" accept="audio/*,video/*,.mp4,.mov,.m4v,.webm" hidden>
 <div class="rec-box"><h3 style="margin:0 0 8px">🎧 Grabar DENTRO de la PC</h3><p style="font-size:13px;line-height:1.5;margin:0">Esto graba <b>todo lo que suena dentro de tu PC</b>: tu sinte + pads + sampler + voz con autotune + lo que suene en YouTube / Spotify / otra pestaña.<br><br>
@@ -337,6 +337,20 @@ function stopTest(keep){ clearTimeout(testTimer); if(testG){ try{ testSrc.discon
 async function testOutput(){ init(); await ctx.resume(); const t=ctx.currentTime+.05; [523.25,659.25,783.99].forEach((f,k)=>{ const o=osc('sine',f), g=ctx.createGain(); env(g,t+k*.18,.3,.5); o.connect(g); g.connect(ctx.destination); o.start(t+k*.18); o.stop(t+k*.18+.6); });
   const so=$('outDev').selectedOptions[0]; toast('🔊 Deben sonar 3 notas por: '+so.textContent.replace('🔈 ','')+'. ¿No las oíste? Revisa 🔈 Salida, el volumen de Windows y que los audífonos estén bien conectados.'+(+$('masterVol').value===0?' (Tu volumen Master está en 0)':''),6000); }
 const hm=$('hearMe'); hm.checked=localStorage.getItem('cs_hear')!=='0'; hm.onchange=()=>{ localStorage.setItem('cs_hear',hm.checked?'1':'0'); if(isRec) toast('Se aplica en la siguiente toma'); };
+// ---- Pantalla siempre encendida (Wake Lock) ----
+let wl=null; const ka=$('keepAwake'), wlOk='wakeLock' in navigator;
+function awakeUI(){ $('awakeSt').textContent=!ka.checked?'':!wlOk?'(no disponible aquí)':wl?'· activa ✔':'· se activa al tocar la app'; $('awakeSt').style.color=wl?'#22e07a':'#778'; }
+async function wakeOn(){ if(!ka.checked||!wlOk||wl||document.visibilityState!=='visible') return awakeUI();
+  try{ wl=await navigator.wakeLock.request('screen'); wl.addEventListener('release',()=>{ wl=null; awakeUI(); }); }catch(e){} awakeUI(); }
+async function wakeOff(){ if(wl){ const w=wl; wl=null; try{ await w.release(); }catch(e){} } awakeUI(); }
+ka.checked=localStorage.getItem('cs_awake')!=='0';
+ka.onchange=async()=>{ localStorage.setItem('cs_awake',ka.checked?'1':'0');
+  if(!ka.checked){ await wakeOff(); toast('La pantalla se apagará normal'); return; }
+  if(!wlOk){ toast('Este navegador no deja mantener la pantalla encendida. En el celular, sube el tiempo de "Bloqueo automático" en Ajustes, o usa Chrome actualizado.',6000); awakeUI(); return; }
+  await wakeOn(); toast(wl?'☀ La pantalla se queda encendida mientras CyberStudio esté abierto':'Toca la app una vez y se activa',3500); };
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') wakeOn(); });
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{ if(!wl) wakeOn(); },{passive:true}));
+wakeOn();
 function panTxt(v){ v=Math.round(v*100); return v===0?'C':(v<0?'L'+(-v):'R'+v); }
 function ioPanel(t,i){ const ins=INS.map((d,k)=>`<option value="${d.deviceId}"${d.deviceId===t.inDev?' selected':''}>${esc(d.label||'Entrada '+(k+1))}</option>`).join('');
   return `<div class="iop">
