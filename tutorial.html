@@ -41,11 +41,17 @@ footer{text-align:center;padding:24px;color:#8888aa;font-size:12px;letter-spacin
 <h2 id="recetas">🍳 Recetas paso a paso<small>Trabajos completos combinando varias opciones</small></h2>
 <div class="recipe"><h3>🎬 Cantar viendo la letra de un video de karaoke</h3><ol>
 <li>Consigue el video de karaoke (MP4) con la letra en pantalla y dale <b>+ Importar Audio / Video</b>. Queda en la pista 1 con 🎬 y el video aparece arriba.</li>
-<li>Si el video trae la voz original, abre <b>✂</b> en esa pista y dale <b>🎤✕ Quitar voz</b>. El video no cambia, solo el audio.</li>
+<li>Si el video trae la voz original, abre <b>✂</b> en esa pista y dale <b>🎤✕ Quitar voz</b>. El video no cambia, solo el audio. Otra opción: deja el original en <b>⚙ Salida: Guía</b> para oírlo de referencia sin que salga en tu MP3.</li>
 <li>Arma (●) la pista 2, ponte <b>audífonos</b> y opcionalmente dale <b>⛶ Pantalla completa</b>.</li>
 <li>Dale <b>● REC Voz</b>: suena el karaoke, ves la letra avanzando y tu voz se graba en la pista 2, ya sincronizada.</li>
 <li>Para repetir una parte, toca el Timeline antes de esa parte, arma otra pista y graba de nuevo. Luego silencia o corta la toma que no te gustó con <b>✂</b>.</li>
 <li>Ajusta los volúmenes (karaoke más bajito, voz más arriba) y dale <b>⬇ Exportar</b> en MP3: sale la música del video junto con tu voz. El video solo sirvió para guiarte.</li></ol></div>
+<div class="recipe"><h3>🎛 Grabar con interfaz de audio (voz y guitarra)</h3><ol>
+<li>Conecta la interfaz. Arriba, en <b>🔈 Salida</b>, elige la interfaz o tus audífonos.</li>
+<li>En la pista 2 abre <b>⚙</b>: Entrada = tu interfaz, Canal = <b>Canal 1</b> (donde está el micro).</li>
+<li>En la pista 3 abre <b>⚙</b>: Entrada = tu interfaz, Canal = <b>Canal 2</b> (donde está la guitarra). Paneo un poco a un lado, por ejemplo R30.</li>
+<li>Arma la pista 2 (●), prende <b>🎧 Monitorear</b> para checar el nivel (que la barra no llegue al final) y graba la voz con <b>● REC Voz</b>.</li>
+<li>Arma la pista 3 y graba la guitarra igual. Cada una queda en su pista para editarla por separado.</li></ol></div>
 <div class="recipe"><h3>🎤 Hacer el karaoke de una canción y cantar encima</h3><ol>
 <li>Dale <b>+ Importar Audio</b> y elige la canción (MP3 o WAV <b>en estéreo</b>). Se carga en la pista armada.</li>
 <li>Toca <b>✂</b> en esa pista → <b>🎤✕ Quitar voz (karaoke)</b>. Dale <b>▶ Escuchar</b>: si se oye bien, cierra; si no, <b>↩ Deshacer</b>.</li>
@@ -106,6 +112,7 @@ const SECTIONS=[
 ['⏹ Stop','Detiene todo y regresa al inicio. Si estás grabando, termina la toma.','Terminaste de cantar: Stop y la toma se guarda en la pista.','Quieres parar y volver a empezar desde el principio.'],
 ['● REC Voz','Graba tu micrófono en una pista libre <b>mientras suenan las demás</b>, empezando donde está la línea del Timeline. Si el autotune en vivo está prendido, graba la voz ya corregida.','Tocas el Timeline en 0:45, das REC y cantas el coro: la toma queda acomodada justo en 0:45.','Grabar voz, rap, guitarra o cualquier cosa encima del beat.'],
 ['🕒 Click','Metrónomo: suena un tic en cada tiempo según el BPM (más fuerte en el primero de cada 4). Solo lo escuchas tú; no se graba ni se exporta.','Beat a 90 BPM: pones 90, prendes Click y grabas sin perder el ritmo.','Grabar a tiempo, sobre todo cuando todavía no hay beat.'],
+['🔈 Salida de audio','Elige por dónde suena todo el estudio: audífonos, bocinas, la interfaz, audífonos USB… Se recuerda para la próxima vez. Funciona en Chrome y Edge.','Tienes bocinas y audífonos conectados: eliges los audífonos para grabar y las bocinas para enseñar la canción.','Grabar con audífonos sin cambiar nada en Windows.',N],
 ['BPM','Velocidad del metrónomo en golpes por minuto (40–240).','Reggaetón ~90–100, corrido ~100–120, trap ~140.','Que el Click coincida con tu beat.'],
 ['Key (tono)','Tono de la canción. Lo usan el Autotune, el pad 808 BASS y el modo Chromatic del sampler.','La canción está en G: eliges G y el autotune corrige hacia las notas de G.','Que el autotune y el 808 suenen afinados con tu canción.'],
 ['Escala','Mayor (alegre), Menor (triste u oscuro) o Cromática (todas las notas).','Trap y corridos tumbados casi siempre van en Menor.','Darle al autotune las notas permitidas. Cromática corrige menos "robótico".'],
@@ -123,7 +130,14 @@ const SECTIONS=[
 ['✕ Borrar pista','Vacía la pista (pide confirmación).','Una toma salió mal completa: la borras.','Liberar una pista.'],
 ['+ Importar Audio / Video','Carga uno o varios audios (MP3, WAV, M4A, OGG…) o videos (MP4, WebM, MOV) en pistas libres. De un video se usa su audio en la pista y la imagen se ve arriba del Timeline. La pista con video muestra 🎬.','Importas el beat y una voz de referencia de un jalón, o un video de karaoke con la letra.','Traer beats, canciones, stems o videos con letra al estudio.'],
 ['✂ Cortar pista armada','Abre el editor en la pista armada (lo mismo que su botón ✂).','Arriba de las pistas, a la mano.','Ir directo al editor.'],
-['Medidor (VU)','La barrita de colores muestra qué tan fuerte suena cada pista en tiempo real.','Si el master se llena siempre, baja volúmenes.','Ver si algo satura o no está sonando.']]},
+['Medidor (VU)','La barrita de colores debajo de cada pista muestra qué tan fuerte suena en tiempo real. Si estás monitoreando, también muestra tu entrada.','Si el master se llena siempre, baja volúmenes; si al cantar la barra llega al final, aléjate un poco del micro.','Ver si algo satura o no está sonando.']]},
+{id:'io',t:'⚙ Entrada / Salida de cada pista',s:'Se abre con el botón ⚙ de cada pista. Mi recomendación: déjalo en Mono, Master y Centro, y cambia solo lo que necesites',items:[
+['🎙 Entrada','Elige de qué micrófono o interfaz graba esa pista. Se usa la entrada de la pista <b>armada (●)</b> cuando das REC Voz o prendes el autotune. Si no ves los nombres, dale 🔍 Detectar entradas y permite el micrófono.','Pista 2 con el micro USB para la voz; pista 3 con el micro de la laptop para una nota rápida.','Tienes más de un micrófono o una interfaz de audio.',N],
+['Canal','Mono (todos los canales) junta todo en uno y es lo recomendado para un solo micro. Canal 1 o Canal 2 toman solo esa entrada de una interfaz de 2 canales.','Interfaz con micro en la entrada 1 y guitarra en la 2: la pista de voz en Canal 1 y la de guitarra en Canal 2.','Grabar cosas distintas desde una misma interfaz sin que se mezclen.',N],
+['🎧 Monitorear entrada','Te escuchas en vivo por esa pista, con su volumen y paneo, y la barra de nivel muestra tu entrada. Tiene un pequeño retraso, así que si te molesta, apágalo y usa el monitoreo directo de tu interfaz. Usa audífonos para que no se acople.','Prendes monitoreo para oírte con el beat mientras practicas, antes de grabar.','Revisar tu nivel y tu tono antes de grabar, o cantar oyéndote.',N],
+['🔊 Salida: Master','Lo normal: la pista se oye y sale en el MP3 o WAV que exportas.','Beat y voz en Master: tu canción completa.','Todo lo que quieras en la versión final.',N],
+['🔊 Salida: Guía','La pista se oye mientras trabajas pero <b>no se exporta</b>. En la pista sale una <b>G</b> naranja.','Dejas la canción original con voz como guía para cantar, y solo exportas el karaoke más tu voz.','Pistas de referencia, voz guía, metrónomo grabado o la versión original para comparar.',N],
+['↔ Paneo','Mueve la pista a la izquierda (L) o a la derecha (R) en estéreo. C es el centro y con doble clic regresa al centro. También se respeta al exportar.','Dos guitarras: una L40 y otra R40. La voz y el bajo al centro.','Que la mezcla se oiga más abierta y cada cosa en su lugar.',N]]},
 {id:'timeline',t:'🌊 Timeline',s:'La vista de toda tu canción',items:[
 ['Onda por pistas','Muestra cada pista con su onda, una debajo de otra, con el tiempo actual y el total.','Ves que tu voz empieza en 0:12 y el beat en 0:00.','Ver dónde está cada cosa.'],
 ['Tocar para moverte','Un toque en la onda mueve la línea de reproducción ahí, y también el punto de inicio de REC Voz.','Tocas en 1:30 y das Play para oír solo el final.','Saltar a una parte o empezar a grabar a media canción.']]},
