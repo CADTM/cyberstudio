@@ -21,11 +21,16 @@ canvas{width:100%;height:90px;background:#000;border-radius:10px}
 .rec-box{background:#2a0a1e;border:2px solid #ff2ea6;border-radius:14px;padding:12px;margin-top:10px}
 .track{flex-direction:column;align-items:stretch;gap:6px;padding:8px}.track .row{display:flex;gap:6px;align-items:center}.track b{flex:none;width:16px}
 .track canvas.mini{flex:1;width:auto;min-width:0;height:30px;border-radius:6px}.track .dur{font-size:11px;color:#889;width:38px;text-align:right}
-.track button{padding:5px 9px;font-size:12px}.track input[type=range]{width:64px;padding:0}.track button.on-m{background:#ffb020;color:#000}.track button.on-s{background:#00e5ff;color:#000}
+.track button{padding:5px 8px;font-size:12px}.track input[type=range]{width:54px;padding:0}.track button.on-m{background:#ffb020;color:#000}.track button.on-s{background:#00e5ff;color:#000}
 .track.armed{border-left-color:#ff2ea6;background:#2a1430}.track.armed button.r{background:#ff2ea6}
 #wave{cursor:pointer}.hint{font-size:12px;color:#99a;margin:4px 0 8px}.pad small{display:block;opacity:.5;font-size:10px;margin-top:3px}.pad.loop{background:#ff2ea6;color:#000}
 button.recording{background:#ff2840!important;animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.6}}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);background:#12121f;border:1px solid #00e5ff;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;z-index:10000;pointer-events:none;max-width:90vw;text-align:center}#toast.show{opacity:1;transform:translate(-50%,0)}
+.ed-modal{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:9000;display:flex;align-items:center;justify-content:center;padding:12px}.ed-modal[hidden]{display:none}
+.ed-box{background:#151527;border:2px solid #ff2ea6;border-radius:16px;padding:14px;width:min(1100px,100%);max-height:96vh;overflow:auto}
+.ed-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.ed-head h3{margin:0}
+#edWave{height:200px;cursor:crosshair;touch-action:none;margin:6px 0;border:1px solid #2a2a44}
+.ed-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0;font-size:13px}.ed-row input{width:84px}.ed-row button{padding:8px 12px;font-size:13px}
 @media(max-width:900px){.grid{grid-template-columns:1fr}.pads{grid-template-columns:repeat(4,1fr)}}
 </style></head><body>
 <header><h1>CYBER<span>STUDIO</span> Estudio</h1><div class="badge">PWA Instalable • CADTM</div></header>
@@ -41,7 +46,7 @@ button.recording{background:#ff2840!important;animation:pulse 1s infinite}@keyfr
 <span id="status">Listo</span>
 </div>
 <div class="grid">
-<div class="card"><h3>🎚️ Pistas (8)</h3><p class="hint">● arma la pista donde se graba o se importa. Toca la onda de arriba para moverte. Espacio = Play/Stop.</p><div id="tracks"></div><button onclick="addClip()">+ Importar Audio</button><input type="file" id="fileInput" accept="audio/*" hidden>
+<div class="card"><h3>🎚️ Pistas (8)</h3><p class="hint">● arma la pista donde se graba o se importa. Toca la onda de arriba para moverte. Espacio = Play/Stop.</p><div id="tracks"></div><button onclick="addClip()">+ Importar Audio</button> <button class="pink" onclick="edOpen(armed)">✂ Cortar pista armada</button><input type="file" id="fileInput" accept="audio/*" hidden>
 <div class="rec-box"><h3 style="margin:0 0 8px">🎧 Grabar DENTRO de la PC</h3><p style="font-size:13px;line-height:1.5;margin:0">Esto graba <b>todo lo que suena dentro de tu PC</b>: tu sinte + pads + sampler + voz con autotune + lo que suene en YouTube / Spotify / otra pestaña.<br><br>
 <b>Opción 1 - Rápida:</b> Dale a <b>Grabar Lo Que Se Escucha</b> arriba. Captura el mix interno del estudio + tu micro.<br>
 <b>Opción 2 - Sistema:</b> Dale a <b>Grabar Audio Interno PC</b>. Elige la pestaña / ventana y activa <b>"Compartir audio de pestaña"</b>. Así grabas YouTube, Spotify, etc.<br><br>
@@ -72,6 +77,14 @@ Al detener, se descarga solo un <b>.webm</b> con tu mix y queda en el reproducto
 <button onclick="chop()">✂ Chop en 8</button> <button onclick="samplerToTrack()">→ Mandar a pista</button>
 <h3>Master</h3><div class="vu"><i id="masterVu"></i></div><p>Vol <input type="range" id="masterVol" min="0" max="100" value="80"></p></div>
 </div>
+<div id="edModal" class="ed-modal" hidden><div class="ed-box">
+<div class="ed-head"><h3>✂ Editor de audio · <span id="edTitle" style="color:#00e5ff">Pista 1</span></h3><button onclick="edClose()">✕ Cerrar</button></div>
+<p class="hint">Arrastra sobre la onda para seleccionar un pedazo; jala las orillas rosas para ajustarlo. Un toque sin arrastrar pone el cursor amarillo (para Dividir). Teclas: Espacio = escuchar · Supr = borrar selección · Ctrl+Z = deshacer · Esc = cerrar.</p>
+<canvas id="edWave"></canvas>
+<div class="ed-row">Inicio <input id="edA" type="number" step="0.01" min="0"> s · Fin <input id="edB" type="number" step="0.01" min="0"> s · <b id="edLen">cursor</b><span style="flex:1"></span><button onclick="edZoomSel()">🔍 Zoom</button><button onclick="edZoomAll()">Ver todo</button><button onclick="edSelAll()">Seleccionar todo</button></div>
+<div class="ed-row"><button class="primary" id="edPlay" onclick="edPlay()">▶ Escuchar</button><button class="pink" onclick="edOp('keep')">✂ Recortar (dejar solo lo seleccionado)</button><button onclick="edOp('del')">🗑 Borrar selección</button><button onclick="edOp('mute')">🔇 Silenciar selección</button><button onclick="edOp('split')">⫽ Dividir en el cursor</button></div>
+<div class="ed-row"><button onclick="edOp('fadein')">◢ Fade In</button><button onclick="edOp('fadeout')">◣ Fade Out</button><button onclick="edOp('copy')">⧉ Copiar selección a otra pista</button><button onclick="edOp('sampler')">🎤 Mandar al sampler</button><span style="flex:1"></span><button onclick="edUndo()">↩ Deshacer</button></div>
+</div></div>
 <div id="toast"></div>
 <div id="installBar" style="display:none;position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#00e5ff;color:#000;padding:12px 18px;border-radius:99px;font-weight:800;z-index:9999;cursor:pointer">📲 INSTALAR CYBERSTUDIO</div>
 <script>
@@ -224,7 +237,7 @@ document.addEventListener('keydown',e=>{ if(e.repeat||e.ctrlKey||e.metaKey||/INP
   if(k===' '){ e.preventDefault(); playing?stopAll():playAll(); } });
 
 // ---- Pistas ----
-const TR=[]; for(let i=0;i<8;i++) TR.push({buf:null,vol:.75,m:false,s:false,g:null,an:null,peaks:null,prev:null});
+const TR=[]; for(let i=0;i<8;i++) TR.push({buf:null,vol:.75,m:false,s:false,g:null,an:null,peaks:null,prev:null,hist:[]});
 let armed=0; const tracksEl=$('tracks');
 function trackNodes(t){ if(!ctx||t.g) return; t.g=ctx.createGain(); t.an=ctx.createAnalyser(); t.an.fftSize=512; t.g.connect(t.an); t.an.connect(master); t.g.gain.value=tgain(t); }
 function tgain(t){ if(t.m) return 0; if(TR.some(x=>x.s)&&!t.s) return 0; return t.vol; }
@@ -233,11 +246,12 @@ function peaksOf(b,n=600){ const d=b.getChannelData(0), p=new Float32Array(n), s
 function setTrack(i,b){ const t=TR[i]; t.buf=b; t.peaks=b?peaksOf(b):null; renderTracks(); saveTrack(i); }
 function renderTracks(){ tracksEl.innerHTML=''; TR.forEach((t,i)=>{ const d=document.createElement('div'); d.className='track'+(i===armed?' armed':'');
   d.innerHTML=`<div class="row"><b>${i+1}</b><canvas class="mini"></canvas><span class="dur">${t.buf?fmtT(t.buf.duration):'vacía'}</span></div>
-  <div class="row"><button class="m${t.m?' on-m':''}" title="Silenciar">M</button><button class="s${t.s?' on-s':''}" title="Solo">S</button><button class="r" title="Armar: aquí se graba y se importa">●</button><button class="x" title="Borrar pista">✕</button><input type="range" min="0" max="100" value="${Math.round(t.vol*100)}" title="Volumen"><div class="vu"><i></i></div></div>`;
+  <div class="row"><button class="m${t.m?' on-m':''}" title="Silenciar">M</button><button class="s${t.s?' on-s':''}" title="Solo">S</button><button class="r" title="Armar: aquí se graba y se importa">●</button><button class="e" title="Cortar / editar audio">✂</button><button class="x" title="Borrar pista">✕</button><input type="range" min="0" max="100" value="${Math.round(t.vol*100)}" title="Volumen"><div class="vu"><i></i></div></div>`;
   const q=s=>d.querySelector(s);
   q('.m').onclick=()=>{ t.m=!t.m; updGains(); renderTracks(); saveTrack(i); };
   q('.s').onclick=()=>{ t.s=!t.s; updGains(); renderTracks(); saveTrack(i); };
   q('.r').onclick=()=>{ armed=i; renderTracks(); toast('Pista '+(i+1)+' armada'); };
+  q('.e').onclick=()=>edOpen(i);
   q('.x').onclick=()=>{ if(!t.buf) return; if(confirm('¿Borrar la pista '+(i+1)+'?')){ t.prev=null; setTrack(i,null); } };
   q('input').oninput=e=>{ t.vol=e.target.value/100; updGains(); }; q('input').onchange=()=>saveTrack(i);
   t.vuEl=q('.vu i'); tracksEl.appendChild(d); drawMini(q('canvas'),t,i); }); }
@@ -333,6 +347,94 @@ function hitSampler(i){ init(); if(!samplerBuffer){ toast('Primero graba o impor
   if(mode==='loop'){ s.loop=true; if(sl){ s.loopStart=sl[0]; s.loopEnd=sl[0]+sl[1]; s.start(0,sl[0]); } else s.start(); loops[i]=s; el.classList.add('loop'); }
   else { if(sl) s.start(0,sl[0],sl[1]); else s.start(); el.classList.add('on'); setTimeout(()=>el.classList.remove('on'),150); } }
 $('samplePitch').oninput=e=>$('pitchVal').textContent=e.target.value+' st';
+
+// ---- Editor de audio: cortar, borrar, silenciar, dividir, fades ----
+const ED={i:-1,a:0,b:0,v0:0,v1:1,drag:null,anchor:0,fresh:false,src:null,pt0:0,pfrom:0,pto:0,img:null,loop:false};
+const edC=$('edWave'), dpr=()=>window.devicePixelRatio||1;
+const edBuf=()=>ED.i>=0?TR[ED.i].buf:null;
+const edFmt=s=>Math.floor(s/60)+':'+(s%60).toFixed(2).padStart(5,'0');
+const edClamp=t=>{ const b=edBuf(); return Math.max(0,Math.min(b?b.duration:0,t)); };
+const edT2X=(t,W)=>(t-ED.v0)/(ED.v1-ED.v0)*W, edX2T=(x,W)=>ED.v0+x/W*(ED.v1-ED.v0);
+function edOpen(i){ if(isRec){ toast('Detén la grabación antes de cortar'); return; } const t=TR[i]; if(!t.buf){ toast('La pista '+(i+1)+' está vacía. Graba o importa audio primero.'); return; }
+  init(); if(playing) stopAll(); ED.i=i; armed=i; renderTracks(); ED.a=ED.b=0; ED.v0=0; ED.v1=t.buf.duration; ED.img=null;
+  $('edTitle').textContent='Pista '+(i+1)+' ('+fmtT(t.buf.duration)+')'; $('edModal').hidden=false; edSync();
+  if(!ED.loop){ ED.loop=true; requestAnimationFrame(edDraw); } }
+function edClose(){ edStop(); ED.i=-1; $('edModal').hidden=true; }
+function edSync(){ $('edA').value=ED.a.toFixed(2); $('edB').value=ED.b.toFixed(2); $('edLen').textContent=ED.b>ED.a? 'Selección: '+(ED.b-ED.a).toFixed(2)+' s' : 'Cursor en '+edFmt(ED.a); }
+$('edA').onchange=()=>{ ED.a=edClamp(+$('edA').value||0); if(ED.b<ED.a) ED.b=ED.a; edSync(); };
+$('edB').onchange=()=>{ ED.b=edClamp(+$('edB').value||0); if(ED.a>ED.b) ED.a=ED.b; edSync(); };
+function edRenderWave(W,H){ const b=edBuf(), c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); g.fillStyle='#05050c'; g.fillRect(0,0,W,H);
+  const sr=b.sampleRate, d=b.getChannelData(0), d2=b.numberOfChannels>1?b.getChannelData(1):null, s0=ED.v0*sr, spp=(ED.v1-ED.v0)*sr/W, stride=Math.max(1,Math.floor(spp/300));
+  g.fillStyle=ED.i%2?'#ff2ea6':'#00e5ff';
+  for(let x=0;x<W;x++){ const from=Math.floor(s0+x*spp); if(from>=d.length) break; const to=Math.min(d.length,Math.max(from+1,Math.floor(s0+(x+1)*spp))); let mn=0,mx=0;
+    for(let j=from;j<to;j+=stride){ const v=d2?(d[j]+d2[j])*.5:d[j]; if(v<mn) mn=v; if(v>mx) mx=v; }
+    const y1=H/2-mx*H*.47, y2=H/2-mn*H*.47; g.fillRect(x,y1,1,Math.max(1,y2-y1)); }
+  g.fillStyle='rgba(255,255,255,.15)'; g.fillRect(0,H/2,W,1);
+  const span=ED.v1-ED.v0, st=[0.01,0.02,0.05,0.1,0.25,0.5,1,2,5,10,15,30,60].find(s=>span/s<=10)||120; g.fillStyle='rgba(255,255,255,.5)'; g.font=(10*dpr())+'px system-ui';
+  for(let k=Math.ceil(ED.v0/st);k*st<=ED.v1;k++){ const t=k*st, x=edT2X(t,W); g.fillRect(x,0,1,6*dpr()); g.fillText(edFmt(t),x+3,12*dpr()); }
+  return c; }
+function edDraw(){ if(ED.i<0){ ED.loop=false; return; } const b=edBuf(); if(!b){ edClose(); ED.loop=false; return; }
+  const W=Math.round(edC.clientWidth*dpr())||800, H=Math.round(edC.clientHeight*dpr())||200, p=dpr();
+  if(edC.width!==W||edC.height!==H){ edC.width=W; edC.height=H; ED.img=null; }
+  if(!ED.img) ED.img=edRenderWave(W,H);
+  const g=edC.getContext('2d'); g.drawImage(ED.img,0,0); const xa=edT2X(ED.a,W), xb=edT2X(ED.b,W);
+  if(ED.b>ED.a){ g.fillStyle='rgba(255,46,166,.25)'; g.fillRect(xa,0,xb-xa,H); g.fillStyle='#ff2ea6'; [xa,xb].forEach(x=>{ g.fillRect(x-p,0,2*p,H); g.fillRect(x-6*p,H-14*p,12*p,14*p); }); }
+  else { g.fillStyle='#ffb020'; g.fillRect(xa-p,0,2*p,H); }
+  if(ED.src&&ctx){ const pos=ED.pfrom+Math.max(0,ctx.currentTime-ED.pt0); if(pos<ED.pto){ g.fillStyle='#fff'; g.fillRect(edT2X(pos,W)-p,0,2*p,H); } }
+  requestAnimationFrame(edDraw); }
+function edPtr(e){ const r=edC.getBoundingClientRect(); return {x:e.clientX-r.left, W:r.width}; }
+edC.onpointerdown=e=>{ if(!edBuf()) return; edC.setPointerCapture(e.pointerId); const {x,W}=edPtr(e), t=edClamp(edX2T(x,W)), xa=edT2X(ED.a,W), xb=edT2X(ED.b,W);
+  if(ED.b>ED.a&&Math.abs(x-xa)<12){ ED.drag='a'; ED.fresh=false; } else if(ED.b>ED.a&&Math.abs(x-xb)<12){ ED.drag='b'; ED.fresh=false; }
+  else { ED.drag='b'; ED.fresh=true; ED.anchor=t; ED.a=ED.b=t; } edSync(); };
+edC.onpointermove=e=>{ if(!ED.drag) return; const {x,W}=edPtr(e), t=edClamp(edX2T(x,W));
+  if(ED.fresh){ ED.a=Math.min(ED.anchor,t); ED.b=Math.max(ED.anchor,t); } else { ED[ED.drag]=t; if(ED.a>ED.b){ [ED.a,ED.b]=[ED.b,ED.a]; ED.drag=ED.drag==='a'?'b':'a'; } } edSync(); };
+edC.onpointerup=edC.onpointercancel=()=>{ if(!ED.drag) return; ED.drag=null; if(ED.fresh&&ED.b-ED.a<(ED.v1-ED.v0)*0.004){ ED.b=ED.a=ED.anchor; } ED.fresh=false; edSync(); };
+edC.addEventListener('wheel',e=>{ if(!edBuf()) return; e.preventDefault(); const {x,W}=edPtr(e), t=edX2T(x,W), L=edBuf().duration, k=e.deltaY>0?1.25:0.8;
+  let span=Math.min(L,Math.max(0.02,(ED.v1-ED.v0)*k)), v0=t-(t-ED.v0)*span/(ED.v1-ED.v0); v0=Math.max(0,Math.min(L-span,v0)); ED.v0=v0; ED.v1=v0+span; ED.img=null; },{passive:false});
+function edZoomSel(){ const L=edBuf().duration; if(ED.b>ED.a){ const pad=(ED.b-ED.a)*.1; ED.v0=Math.max(0,ED.a-pad); ED.v1=Math.min(L,ED.b+pad); }
+  else { const span=Math.max(0.02,(ED.v1-ED.v0)/4); ED.v0=Math.max(0,Math.min(L-span,ED.a-span/2)); ED.v1=Math.min(L,ED.v0+span); } ED.img=null; }
+function edZoomAll(){ ED.v0=0; ED.v1=edBuf().duration; ED.img=null; }
+function edSelAll(){ ED.a=0; ED.b=edBuf().duration; edSync(); }
+function edFixView(){ const b=edBuf(); if(!b) return; const L=b.duration; ED.a=Math.min(ED.a,L); ED.b=Math.min(ED.b,L); if(ED.v1>L){ ED.v1=L; } if(ED.v1-ED.v0<0.02||ED.v0>=L){ ED.v0=0; ED.v1=L; } ED.img=null;
+  $('edTitle').textContent='Pista '+(ED.i+1)+' ('+fmtT(L)+')'; edSync(); }
+function edStop(){ if(ED.src){ const s=ED.src; ED.src=null; try{ s.stop(); }catch(e){} } $('edPlay').textContent='▶ Escuchar'; }
+function edPlay(){ if(ED.src){ edStop(); return; } const b=edBuf(); if(!b) return; init(); const from=ED.a, to=ED.b>ED.a?ED.b:b.duration; if(to-from<0.01){ toast('Pon el cursor antes del final o selecciona un pedazo'); return; }
+  const s=ctx.createBufferSource(); s.buffer=b; s.connect(master); ED.pt0=ctx.currentTime+.03; ED.pfrom=from; ED.pto=to; s.start(ED.pt0,from,to-from); ED.src=s;
+  s.onended=()=>{ if(ED.src===s) edStop(); }; $('edPlay').textContent='⏹ Parar'; }
+function edMake(len,ch,sr){ return ctx.createBuffer(ch,Math.max(1,len),sr); }
+function edRamp(a,from,to,up){ from=Math.max(0,from); to=Math.min(a.length,to); const n=to-from; for(let k=0;k<n;k++) a[from+k]*=up? k/n : 1-k/n; }
+function edFreeTrack(i){ for(let k=1;k<8;k++){ const j=(i+k)%8; if(!TR[j].buf) return j; } return -1; }
+function edApply(i,buf){ const t=TR[i]; t.hist.push(t.buf); if(t.hist.length>15) t.hist.shift(); setTrack(i,buf); }
+function edOp(op){ const i=ED.i, b=edBuf(); if(!b) return; const sr=b.sampleRate, ch=b.numberOfChannels, N=b.length, F=Math.round(0.004*sr);
+  const s=Math.min(N,Math.round(ED.a*sr)), e=Math.min(N,Math.round(ED.b*sr)), sel=e-s>sr*0.01;
+  if(op!=='split'&&!sel){ toast('Primero selecciona un pedazo arrastrando sobre la onda'); return; }
+  if(op==='split'&&(s<=F||s>=N-F)){ toast('Toca la onda para poner el cursor donde quieres dividir'); return; }
+  edStop(); const C=c=>b.getChannelData(c);
+  if(op==='keep'){ const o=edMake(e-s,ch,sr); for(let c=0;c<ch;c++){ const d=o.getChannelData(c); d.set(C(c).subarray(s,e)); edRamp(d,0,F,true); edRamp(d,d.length-F,d.length,false); }
+    edApply(i,o); ED.a=0; ED.b=0; ED.v0=0; ED.v1=o.duration; edFixView(); toast('✂ Recortado: quedan '+o.duration.toFixed(2)+' s'); }
+  else if(op==='del'){ if(N-(e-s)<sr*0.01){ if(!confirm('Seleccionaste todo. ¿Vaciar la pista '+(i+1)+'?')) return; edApply(i,null); edClose(); toast('Pista '+(i+1)+' vaciada'); return; }
+    const o=edMake(N-(e-s),ch,sr); for(let c=0;c<ch;c++){ const d=o.getChannelData(c); d.set(C(c).subarray(0,s)); d.set(C(c).subarray(e),s); edRamp(d,s-F,s,false); edRamp(d,s,s+F,true); }
+    edApply(i,o); ED.b=ED.a; edFixView(); toast('🗑 Pedazo borrado ('+((e-s)/sr).toFixed(2)+' s). Lo de atrás se recorrió.'); }
+  else if(op==='mute'||op==='fadein'||op==='fadeout'){ const o=edMake(N,ch,sr); for(let c=0;c<ch;c++){ const d=o.getChannelData(c); d.set(C(c));
+      if(op==='mute'){ d.fill(0,s,e); edRamp(d,s-F,s,false); edRamp(d,e,e+F,true); } else edRamp(d,s,e,op==='fadein'); }
+    edApply(i,o); edFixView(); toast(op==='mute'?'🔇 Selección en silencio (sin mover nada)':op==='fadein'?'◢ Fade In aplicado':'◣ Fade Out aplicado'); }
+  else if(op==='split'){ const j=edFreeTrack(i); if(j<0){ toast('No hay pista libre para la segunda parte. Borra una pista primero.'); return; }
+    const A=edMake(s,ch,sr), B=edMake(N,ch,sr); for(let c=0;c<ch;c++){ const a=A.getChannelData(c), d=B.getChannelData(c); a.set(C(c).subarray(0,s)); edRamp(a,s-F,s,false); d.set(C(c).subarray(s),s); edRamp(d,s,s+F,true); }
+    edApply(j,B); edApply(i,A); edFixView(); toast('⫽ Dividido: la segunda parte quedó en la pista '+(j+1)+' en su mismo lugar',4000); }
+  else if(op==='copy'){ const j=edFreeTrack(i); if(j<0){ toast('No hay pista libre. Borra una pista primero.'); return; }
+    const o=edMake(e,ch,sr); for(let c=0;c<ch;c++){ const d=o.getChannelData(c); d.set(C(c).subarray(s,e),s); edRamp(d,s,s+F,true); edRamp(d,e-F,e,false); }
+    edApply(j,o); toast('⧉ Selección copiada a la pista '+(j+1)+' en el mismo tiempo',3500); }
+  else if(op==='sampler'){ const o=edMake(e-s,ch,sr); for(let c=0;c<ch;c++){ const d=o.getChannelData(c); d.set(C(c).subarray(s,e)); edRamp(d,0,F,true); edRamp(d,d.length-F,d.length,false); }
+    samplerReady(o,'Pedazo de la pista '+(i+1)); }
+}
+function edUndo(){ const t=TR[ED.i]; if(!t||!t.hist.length){ toast('Nada que deshacer en esta pista'); return; } edStop(); setTrack(ED.i,t.hist.pop()); edFixView(); toast('↩ Deshecho'); }
+document.addEventListener('keydown',e=>{ if(ED.i<0) return; const k=e.key;
+  if(k==='Escape'){ edClose(); e.preventDefault(); e.stopPropagation(); return; }
+  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if(k===' '){ if(!e.repeat) edPlay(); e.preventDefault(); }
+  else if(k==='Delete'||k==='Backspace'){ edOp('del'); e.preventDefault(); }
+  else if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==='z'){ edUndo(); e.preventDefault(); }
+  e.stopPropagation(); },true);
 
 // ---- Presets propios de autotune ----
 let myPresets=JSON.parse(localStorage.getItem('cyber_presets')||'[]');
