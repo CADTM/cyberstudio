@@ -36,7 +36,10 @@ button.recording{background:#ff2840!important;animation:pulse 1s infinite}@keyfr
 .vid-box:fullscreen{display:flex;flex-direction:column;justify-content:center;padding:12px}.vid-box:fullscreen video{max-height:88vh;height:88vh;object-fit:contain}
 .track>.vu.tv{flex:none;height:5px}.track .vu.tv i{width:0}
 .iop{display:grid;gap:6px;background:#12121f;border:1px solid #2a2a44;border-radius:8px;padding:8px;font-size:12px}.iop label{display:grid;gap:3px;color:#aab}.iop select{width:100%;padding:5px;font-size:12px}
-.iop input[type=range]{width:100%!important}.iop .iorow{display:flex;gap:6px;flex-wrap:wrap}.iop small{color:#778;font-size:11px}
+.iop input[type=range]{width:100%!important}.iop .fxh{display:flex;gap:6px;align-items:center;justify-content:space-between;border-top:1px solid #2a2a44;padding-top:8px;margin-top:2px;color:#ff2ea6}.iop .fxh select{width:auto}.iop .fxr{grid-template-columns:1fr auto;align-items:center}.iop .fv,.iop .fxh b{white-space:nowrap}.iop .fxr input,.iop .fxr select{grid-column:1/3}.iop .iorow{display:flex;gap:6px;flex-wrap:wrap}.iop small{color:#778;font-size:11px}
+.instat{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 16px;background:#0f0f1d;border-bottom:1px solid #2a2a44;font-size:13px}.instat button{padding:6px 10px;font-size:12px}
+#inTxt{flex:1;min-width:220px;color:#cde}.vu.inm{flex:none;width:150px;height:10px}.vu.inm i{width:0;transition:width .06s}
+.dot{width:13px;height:13px;border-radius:50%;background:#555;flex:none}.dot.green{background:#22e07a;box-shadow:0 0 10px #22e07a}.dot.yellow{background:#ffb020;box-shadow:0 0 8px #ffb020}.dot.red{background:#ff2840;box-shadow:0 0 10px #ff2840;animation:pulse 1s infinite}
 @media(max-width:900px){.grid{grid-template-columns:1fr}.pads{grid-template-columns:repeat(4,1fr)}}
 </style></head><body>
 <header><h1>CYBER<span>STUDIO</span> Estudio</h1><div style="display:flex;gap:8px;align-items:center"><a href="./tutorial.html" style="background:#00e5ff;color:#000;padding:6px 12px;border-radius:20px;font-size:13px;font-weight:800;text-decoration:none">📖 Tutorial</a><div class="badge">PWA Instalable • CADTM</div></div></header>
@@ -52,6 +55,8 @@ button.recording{background:#ff2840!important;animation:pulse 1s infinite}@keyfr
 <audio id="loopPlayer" controls style="display:none;width:220px;height:36px;vertical-align:middle"></audio>
 <span id="status">Listo</span>
 </div>
+<div class="instat"><span id="inDot" class="dot off"></span><b>Entrada</b><span id="inTxt">Cerrada · dale 🔌 Probar entrada</span><div class="vu inm" title="Nivel de tu micrófono"><i id="inVu"></i></div>
+<button id="btnTestIn" onclick="testInput()">🔌 Probar entrada</button><button onclick="testOutput()">🔊 Probar audífonos</button><label title="Al grabar con ● REC Voz te escuchas en los audífonos, con los efectos de la pista armada"><input type="checkbox" id="hearMe"> 🎧 Oírme al grabar</label></div>
 <div class="grid">
 <div class="card"><h3>🎚️ Pistas (8)</h3><p class="hint">● arma la pista donde se graba o se importa. Toca la onda de arriba para moverte. Espacio = Play/Stop.</p><div id="tracks"></div><button onclick="addClip()">+ Importar Audio / Video</button> <button class="pink" onclick="edOpen(armed)">✂ Cortar pista armada</button><input type="file" id="fileInput" accept="audio/*,video/*,.mp4,.mov,.m4v,.webm" hidden>
 <div class="rec-box"><h3 style="margin:0 0 8px">🎧 Grabar DENTRO de la PC</h3><p style="font-size:13px;line-height:1.5;margin:0">Esto graba <b>todo lo que suena dentro de tu PC</b>: tu sinte + pads + sampler + voz con autotune + lo que suene en YouTube / Spotify / otra pestaña.<br><br>
@@ -174,16 +179,24 @@ let mic=null, tuneNode=null, atOn=false, monGain=null, atIn=null, recIn=null;
 function sendTune(){ $('retuneVal').textContent=$('retune').value; if(tuneNode) tuneNode.port.postMessage(tuneParams()); }
 ['retune','human','vib','keySel','scaleSel'].forEach(id=>{ $(id).addEventListener('input',sendTune); $(id).addEventListener('change',sendTune); });
 // Entrada: cada pista elige dispositivo (micrófono / interfaz) y canal. Solo puede haber un dispositivo abierto a la vez.
-const micBusy=()=>atOn||isRec||TR.some(t=>t.mon);
+const micBusy=()=>atOn||isRec||testing||TR.some(t=>t.mon);
 async function getMic(dev){ init(); dev=dev==null?(TR[armed].inDev||''):dev;
   if(mic&&mic.dev===dev) return mic;
   if(mic){ if(micBusy()){ toast('La entrada '+devName(mic.dev)+' está en uso (autotune, monitoreo o grabación). Apágalo para cambiar de entrada.',4500); return mic; } closeMic(); }
-  const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:dev?{exact:dev}:undefined,channelCount:{ideal:2},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  let s; try{ s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:dev?{exact:dev}:undefined,channelCount:{ideal:2},echoCancellation:false,noiseSuppression:false,autoGainControl:false}}); micErr=null; }
+  catch(e){ micErr=micErrMsg(e); throw new Error(micErr); }
   const src=ctx.createMediaStreamSource(s), split=ctx.createChannelSplitter(2), sum=ctx.createGain(), L=ctx.createGain(), R=ctx.createGain();
   sum.channelCount=1; sum.channelCountMode='explicit'; sum.channelInterpretation='speakers'; src.connect(sum); src.connect(split); split.connect(L,0); split.connect(R,1);
-  mic={stream:s,src,dev,out:{sum,L,R},chans:s.getAudioTracks()[0].getSettings().channelCount||1}; loadDevices(); return mic; }
+  const z=ctx.createGain(); z.gain.value=0; z.connect(ctx.destination); const an={}; for(const k of ['sum','L','R']){ an[k]=ctx.createAnalyser(); an[k].fftSize=1024; ({sum,L,R})[k].connect(an[k]); an[k].connect(z); }
+  mic={stream:s,src,dev,out:{sum,L,R},an,z,chans:s.getAudioTracks()[0].getSettings().channelCount||1}; loadDevices(); return mic; }
+let micErr=null;
+function micErrMsg(e){ const n=e&&e.name; if(n==='NotAllowedError'||n==='SecurityError') return 'Sin permiso de micrófono: da clic en el candado 🔒 junto a la dirección y permite el micrófono';
+  if(n==='NotFoundError') return 'No se encontró ningún micrófono: conéctalo y vuelve a probar';
+  if(n==='OverconstrainedError') return 'La entrada elegida en ⚙ ya no está conectada: elige otra';
+  if(n==='NotReadableError'||n==='AbortError') return 'El micrófono lo está usando otra app (Zoom, WhatsApp, Discord…) o falló el driver: ciérrala y prueba de nuevo';
+  return 'No se pudo abrir la entrada: '+(e&&e.message||e); }
 function micNode(m,t){ return m.out[(t&&t.inCh)||'sum']||m.out.sum; }
-function closeMic(){ if(!mic) return; mic.stream.getTracks().forEach(t=>t.stop()); try{ mic.src.disconnect(); }catch(e){} mic=null; }
+function closeMic(){ if(!mic) return; mic.stream.getTracks().forEach(t=>t.stop()); try{ mic.src.disconnect(); mic.z.disconnect(); }catch(e){} mic=null; }
 function releaseMic(){ if(mic&&!micBusy()) closeMic(); }
 // ---- Dispositivos de entrada y salida ----
 let INS=[], OUTS=[];
@@ -269,11 +282,61 @@ document.addEventListener('keydown',e=>{ if(e.repeat||e.ctrlKey||e.metaKey||/INP
 // ---- Pistas ----
 const TR=[]; for(let i=0;i<8;i++) TR.push({buf:null,vol:.75,m:false,s:false,g:null,an:null,peaks:null,prev:null,hist:[],inDev:'',inCh:'sum',out:'master',pan:0,mon:false,open:false});
 let armed=0; const tracksEl=$('tracks');
-function trackNodes(t){ if(!ctx||t.g) return; t.g=ctx.createGain(); t.pn=ctx.createStereoPanner(); t.pn.pan.value=t.pan||0; t.an=ctx.createAnalyser(); t.an.fftSize=512; t.g.connect(t.pn); t.pn.connect(t.an); t.an.connect(master); t.g.gain.value=tgain(t); }
+// ---- Efectos por pista: EQ 3 bandas → paneo → compresor → volumen → (reverb compartida + eco propio) ----
+const FX0={low:0,mid:0,high:0,comp:0,rev:0,dly:0,dlyT:'8'};
+const FXP={natural:{low:-3,mid:0,high:2,comp:30,rev:15,dly:0,dlyT:'8'},trap:{low:-4,mid:-1,high:4,comp:55,rev:20,dly:22,dlyT:'8'},corrido:{low:-2,mid:2,high:2,comp:35,rev:30,dly:10,dlyT:'4'},
+  rnb:{low:-2,mid:0,high:3,comp:40,rev:35,dly:15,dlyT:'8d'},radio:{low:-12,mid:6,high:-10,comp:60,rev:0,dly:0,dlyT:'8'},plano:{...FX0}};
+const fxOf=t=>Object.assign({},FX0,t.fx||{}), hasFx=t=>{ const f=fxOf(t); return !!(f.low||f.mid||f.high||f.comp||f.rev||f.dly); };
+function dlySec(v){ const spb=60/Math.max(40,Math.min(240,+$('bpm').value||120)); return {'4':spb,'8':spb/2,'8d':spb*.75,'16':spb/4,'slap':.12}[v]||spb/2; }
+function makeRevBus(c,out){ const sr=c.sampleRate, n=Math.floor(sr*2.4), ir=c.createBuffer(2,n,sr);
+  for(let ch=0;ch<2;ch++){ const d=ir.getChannelData(ch); for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3.2)*Math.min(1,i/(sr*.01)); }
+  const pre=c.createDelay(.1); pre.delayTime.value=.025; const hp=c.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=220; const cv=c.createConvolver(); cv.buffer=ir;
+  pre.connect(hp); hp.connect(cv); cv.connect(out); return pre; }
+function buildChain(c,t,out,rev){ const n={}, B=(type,f,q)=>{ const x=c.createBiquadFilter(); x.type=type; x.frequency.value=f; if(q) x.Q.value=q; return x; };
+  n.lo=B('lowshelf',120); n.mi=B('peaking',1500,.8); n.hi=B('highshelf',7000); n.cp=c.createDynamicsCompressor(); n.cp.attack.value=.005; n.cp.release.value=.15; n.cp.knee.value=6;
+  n.mk=c.createGain(); n.g=c.createGain(); n.pn=c.createStereoPanner(); n.rs=c.createGain(); n.ds=c.createGain(); n.dl=c.createDelay(2); n.fb=c.createGain(); n.dh=B('lowpass',4500);
+  n.ci=c.createGain(); n.by=c.createGain(); n.lo.connect(n.mi); n.mi.connect(n.hi); n.hi.connect(n.pn); n.pn.connect(n.ci); n.ci.connect(n.cp); n.cp.connect(n.mk); n.pn.connect(n.by); n.by.connect(n.mk); n.mk.connect(n.g); n.g.connect(out);
+  n.g.connect(n.rs); n.rs.connect(rev); n.g.connect(n.ds); n.ds.connect(n.dl); n.dl.connect(n.dh); n.dh.connect(n.fb); n.fb.connect(n.dl); n.dh.connect(out);
+  setFx(n,t,0,true); return n; }
+function setFx(n,t,now,instant){ const f=fxOf(t), P=(p,v)=>{ if(instant) p.value=v; else p.setTargetAtTime(v,now,.03); };
+  P(n.lo.gain,f.low); P(n.mi.gain,f.mid); P(n.hi.gain,f.high);
+  P(n.ci.gain,f.comp?1:0); P(n.by.gain,f.comp?0:1); P(n.cp.threshold,-f.comp*.3); P(n.cp.ratio,1+f.comp/100*5); P(n.mk.gain,f.comp?Math.pow(10,f.comp*.1/20):1);
+  P(n.rs.gain,f.rev/100*.7); P(n.ds.gain,f.dly/100*.55); P(n.fb.gain,.2+f.dly/100*.3); P(n.dl.delayTime,dlySec(f.dlyT)); P(n.pn.pan,t.pan||0); }
+function applyFx(t){ if(t.n&&ctx) setFx(t.n,t,ctx.currentTime); }
+let REV=null;
+$('bpm').addEventListener('change',()=>TR.forEach(applyFx));
+function trackNodes(t){ if(!ctx||t.n) return; if(!REV) REV=makeRevBus(ctx,master); t.an=ctx.createAnalyser(); t.an.fftSize=512; t.an.connect(master);
+  t.n=buildChain(ctx,t,t.an,REV); t.in=t.n.lo; t.g=t.n.g; t.pn=t.n.pn; t.g.gain.value=tgain(t); }
 function tgain(t){ if(t.m) return 0; if(TR.some(x=>x.s)&&!t.s) return 0; return t.vol; }
 function updGains(){ if(!ctx) return; TR.forEach(t=>{ if(t.g) t.g.gain.setTargetAtTime(tgain(t),ctx.currentTime,.015); }); }
 function peaksOf(b,n=600){ const d=b.getChannelData(0), p=new Float32Array(n), step=Math.max(1,Math.floor(d.length/n)); for(let i=0;i<n;i++){ let m=0; const s=i*step; for(let j=0;j<step&&s+j<d.length;j+=4){ const v=Math.abs(d[s+j]); if(v>m) m=v; } p[i]=m; } return p; }
 function setTrack(i,b){ const t=TR[i]; if(!b&&t.vid) dropVid(t); t.buf=b; t.peaks=b?peaksOf(b):null; renderTracks(); saveTrack(i); if(typeof refreshVideo==='function') refreshVideo(); }
+// ---- Indicador de entrada / prueba de entrada y audífonos ----
+let testing=false, testG=null, testSrc=null, testTimer=null, lastSig=0, lastOther={}, inUpd=0; const ibuf=new Float32Array(1024);
+const chName=c=>({sum:'Mono',L:'Canal 1',R:'Canal 2'})[c]||'Mono';
+function lvl(an){ an.getFloatTimeDomainData(ibuf); let s=0,p=0; for(let i=0;i<ibuf.length;i++){ const v=ibuf[i]; s+=v*v; const a=v<0?-v:v; if(a>p) p=a; } return [Math.sqrt(s/ibuf.length),p]; }
+const hearing=()=>atOn||testing||(isRec&&!!recMonG)||TR.some(t=>t.mon);
+function inStatus(){ const now=performance.now(), t=TR[armed]; let st='off', txt;
+  if(!mic){ $('inVu').style.width='0%'; if(micErr){ st='red'; txt=micErr; } else txt='Cerrada · pista '+(armed+1)+' usa: '+devName(t.inDev)+' · '+chName(t.inCh)+' → dale 🔌 Probar entrada'; }
+  else { const ch=t.inCh||'sum', [r,pk]=lvl(mic.an[ch]); $('inVu').style.width=Math.min(100,r*400)+'%'; $('inVu').style.background=pk>.98?'#ff2840':'';
+    if(r>.004) lastSig=now; ['sum','L','R'].forEach(k=>{ if(k!==ch&&lvl(mic.an[k])[0]>.004) lastOther[k]=now; });
+    const trk=mic.stream.getAudioTracks()[0], other=['L','R','sum'].find(k=>k!==ch&&now-(lastOther[k]||0)<1500);
+    if(now-inUpd<150) return; inUpd=now;
+    if(trk.readyState==='ended'){ st='red'; txt='Se desconectó la entrada: revisa el cable o elige otra en ⚙'; }
+    else if(trk.muted){ st='red'; txt='Windows u otra app tiene el micrófono en silencio'; }
+    else if(pk>.98){ st='yellow'; txt='¡Saturando! Baja la ganancia de tu interfaz o aléjate un poco del micro'; }
+    else if(now-lastSig<1500){ st='green'; txt='✔ Llega señal · '+devName(mic.dev)+' · '+chName(ch)+(hearing()?' · te estás escuchando 🎧':' · 🔇 no te regresa a los audífonos (prende 🎧 Oírme al grabar)'); }
+    else if(other&&ch!=='sum'){ st='yellow'; txt='Tu sonido entra por '+chName(other)+', no por '+chName(ch)+': cámbialo en ⚙ Canal de la pista '+(armed+1); }
+    else { st='yellow'; txt='Conectada pero sin sonido · '+devName(mic.dev)+': revisa que el micro esté prendido, sin mute, y la ganancia de la interfaz arriba. Si usas un micro de condensador, prende +48V (phantom)'; } }
+  if(!mic&&now-inUpd<150) return; inUpd=now; $('inDot').className='dot '+st; if($('inTxt').textContent!==txt) $('inTxt').textContent=txt; }
+async function testInput(){ init(); await ctx.resume(); if(testing){ stopTest(); return; } const t=TR[armed];
+  try{ const m=await getMic(t.inDev); testing=true; lastSig=0; testSrc=micNode(m,t); testG=ctx.createGain(); testSrc.connect(testG); testG.connect(master);
+    $('btnTestIn').textContent='⏹ Parar prueba'; $('btnTestIn').classList.add('recording'); toast('Habla o canta: debes oírte en los audífonos y ver la barra moverse (10 s)',4000); testTimer=setTimeout(stopTest,10000);
+  }catch(e){ toast(micErr||e.message,5000); } }
+function stopTest(keep){ clearTimeout(testTimer); if(testG){ try{ testSrc.disconnect(testG); }catch(e){} testG.disconnect(); testG=null; } testing=false; $('btnTestIn').textContent='🔌 Probar entrada'; $('btnTestIn').classList.remove('recording'); if(!keep) releaseMic(); }
+async function testOutput(){ init(); await ctx.resume(); const t=ctx.currentTime+.05; [523.25,659.25,783.99].forEach((f,k)=>{ const o=osc('sine',f), g=ctx.createGain(); env(g,t+k*.18,.3,.5); o.connect(g); g.connect(ctx.destination); o.start(t+k*.18); o.stop(t+k*.18+.6); });
+  const so=$('outDev').selectedOptions[0]; toast('🔊 Deben sonar 3 notas por: '+so.textContent.replace('🔈 ','')+'. ¿No las oíste? Revisa 🔈 Salida, el volumen de Windows y que los audífonos estén bien conectados.'+(+$('masterVol').value===0?' (Tu volumen Master está en 0)':''),6000); }
+const hm=$('hearMe'); hm.checked=localStorage.getItem('cs_hear')!=='0'; hm.onchange=()=>{ localStorage.setItem('cs_hear',hm.checked?'1':'0'); if(isRec) toast('Se aplica en la siguiente toma'); };
 function panTxt(v){ v=Math.round(v*100); return v===0?'C':(v<0?'L'+(-v):'R'+v); }
 function ioPanel(t,i){ const ins=INS.map((d,k)=>`<option value="${d.deviceId}"${d.deviceId===t.inDev?' selected':''}>${esc(d.label||'Entrada '+(k+1))}</option>`).join('');
   return `<div class="iop">
@@ -282,7 +345,13 @@ function ioPanel(t,i){ const ins=INS.map((d,k)=>`<option value="${d.deviceId}"${
   <label>🔊 Salida<select class="out"><option value="master"${t.out!=='guia'?' selected':''}>Master (se oye y se exporta)</option><option value="guia"${t.out==='guia'?' selected':''}>Guía (se oye, NO se exporta)</option></select></label>
   <label>↔ Paneo <b class="pv">${panTxt(t.pan||0)}</b><input type="range" class="pan" min="-100" max="100" value="${Math.round((t.pan||0)*100)}" title="Doble clic = centro"></label>
   <div class="iorow"><button class="mon${t.mon?' on-m':''}">🎧 Monitorear entrada${t.mon?': ON':''}</button>${INS.some(d=>d.label)?'':'<button class="det">🔍 Detectar entradas</button>'}</div>
-  <small>Monitorear = te escuchas en vivo por esta pista (con su volumen y paneo). Usa audífonos.</small></div>`; }
+  <small>Monitorear = te escuchas en vivo por esta pista (con su volumen, paneo y efectos). Usa audífonos.</small>
+  <div class="fxh"><b>🎚 Efectos</b><select class="fxp"><option value="">Preset…</option><option value="natural">Voz natural</option><option value="trap">Voz trap / urbano</option><option value="corrido">Voz corrido / regional</option><option value="rnb">Voz R&B / balada</option><option value="radio">Efecto radio / teléfono</option><option value="plano">Sin efectos</option></select></div>
+  ${FXROWS.map(([k,n,u,mn,mx])=>`<label class="fxr">${n} <b class="fv">${fxTxt(fxOf(t)[k],u)}</b><input type="range" data-k="${k}" data-u="${u}" min="${mn}" max="${mx}" value="${fxOf(t)[k]}" title="Doble clic = 0"></label>`).join('')}
+  <label class="fxr">Tiempo del eco<select class="dlyT">${[['4','1/4 · lento'],['8','1/8'],['8d','1/8 con puntillo'],['16','1/16 · rápido'],['slap','Slap · rebote corto']].map(([v,n])=>`<option value="${v}"${fxOf(t).dlyT===v?' selected':''}>${n}</option>`).join('')}</select></label>
+  <small>Los efectos no cambian la grabación: se aplican al escuchar y al exportar, y los puedes mover cuando quieras.</small></div>`; }
+const FXROWS=[['low','Graves','dB',-12,12],['mid','Medios','dB',-12,12],['high','Agudos','dB',-12,12],['comp','Compresor','%',0,100],['rev','Reverb','%',0,100],['dly','Eco','%',0,100]];
+const fxTxt=(v,u)=>u==='dB'?(v>0?'+':'')+v+' dB':v+'%';
 function ioWire(d,t,i){ const q=s=>d.querySelector('.iop '+s);
   q('.in').onchange=async e=>{ t.inDev=e.target.value; saveTrack(i); if(t.mon){ await setMon(t,false); await setMon(t,true); } };
   q('.ch').onchange=async e=>{ t.inCh=e.target.value; saveTrack(i); if(t.mon){ await setMon(t,false); await setMon(t,true); } };
@@ -290,15 +359,20 @@ function ioWire(d,t,i){ const q=s=>d.querySelector('.iop '+s);
   const pz=q('.pan'), pv=q('.pv'); pz.oninput=()=>{ t.pan=pz.value/100; pv.textContent=panTxt(t.pan); if(t.pn) t.pn.pan.setTargetAtTime(t.pan,ctx.currentTime,.02); };
   pz.onchange=()=>saveTrack(i); pz.ondblclick=()=>{ pz.value=0; pz.oninput(); saveTrack(i); };
   q('.mon').onclick=()=>setMon(t,!t.mon);
+  d.querySelectorAll('.iop input[data-k]').forEach(r=>{ const lab=r.parentNode.querySelector('.fv');
+    r.oninput=()=>{ t.fx=fxOf(t); t.fx[r.dataset.k]=+r.value; lab.textContent=fxTxt(+r.value,r.dataset.u); applyFx(t); };
+    r.onchange=()=>{ saveTrack(i); renderTracks(); }; r.ondblclick=()=>{ r.value=0; r.oninput(); r.onchange(); }; });
+  q('.dlyT').onchange=e=>{ t.fx=fxOf(t); t.fx.dlyT=e.target.value; applyFx(t); saveTrack(i); };
+  q('.fxp').onchange=e=>{ const v=e.target.value; if(!v) return; t.fx={...FXP[v]}; applyFx(t); saveTrack(i); renderTracks(); toast('🎚 Pista '+(i+1)+': '+e.target.selectedOptions[0].textContent); };
   const det=q('.det'); if(det) det.onclick=async()=>{ try{ await getMic(t.inDev); releaseMic(); await loadDevices(); toast(INS.length+' entrada(s) encontradas'); }catch(e){ toast('Sin permiso de micrófono: '+e.message,4000); } }; }
 async function setMon(t,on){ try{
     if(on){ init(); if(atOn) toast('Ojo: el autotune en vivo también te regresa la voz; puedes oírte doble.',3500);
-      const m=await getMic(t.inDev); if(m.dev!==(t.inDev||'')){ renderTracks(); return; } trackNodes(t); t.monSrc=micNode(m,t); t.monG=ctx.createGain(); t.monG.gain.value=1; t.monSrc.connect(t.monG); t.monG.connect(t.g); t.mon=true;
+      const m=await getMic(t.inDev); if(m.dev!==(t.inDev||'')){ renderTracks(); return; } trackNodes(t); t.monSrc=micNode(m,t); t.monG=ctx.createGain(); t.monG.gain.value=1; t.monSrc.connect(t.monG); t.monG.connect(t.in); t.mon=true;
       if(t.inCh==='R'&&m.chans<2) toast('Esta entrada es mono: el canal 2 no trae señal. Usa Canal 1 o Mono.',4500); else toast('🎧 Te escuchas por la pista '+(TR.indexOf(t)+1)+'. Usa audífonos para que no se acople.',3500); }
     else { if(t.monG){ try{ t.monSrc.disconnect(t.monG); }catch(e){} try{ t.monG.disconnect(); }catch(e){} } t.monG=null; t.monSrc=null; t.mon=false; releaseMic(); }
   }catch(e){ t.mon=false; toast('No se pudo abrir la entrada: '+e.message,4000); } renderTracks(); }
 function renderTracks(){ tracksEl.innerHTML=''; TR.forEach((t,i)=>{ const d=document.createElement('div'); d.className='track'+(i===armed?' armed':'');
-  d.innerHTML=`<div class="row"><b>${i+1}</b><canvas class="mini"></canvas><span class="dur">${t.out==='guia'?'<i title="Guía: se oye, no se exporta" style="color:#ffb020;font-style:normal">G </i>':''}${t.mon?'🎧':''}${t.vid?'🎬':''}${t.buf?fmtT(t.buf.duration):'vacía'}</span></div>
+  d.innerHTML=`<div class="row"><b>${i+1}</b><canvas class="mini"></canvas><span class="dur">${t.out==='guia'?'<i title="Guía: se oye, no se exporta" style="color:#ffb020;font-style:normal">G </i>':''}${t.mon?'🎧':''}${hasFx(t)?'<i title="Tiene efectos" style="font-style:normal">✨</i>':''}${t.vid?'🎬':''}${t.buf?fmtT(t.buf.duration):'vacía'}</span></div>
   <div class="row"><button class="m${t.m?' on-m':''}" title="Silenciar">M</button><button class="s${t.s?' on-s':''}" title="Solo">S</button><button class="r" title="Armar: aquí se graba y se importa">●</button><button class="io${t.open?' on-s':''}" title="Entrada / salida / paneo">⚙</button><button class="e" title="Cortar / editar audio">✂</button><button class="x" title="Borrar pista">✕</button><input type="range" class="vol" min="0" max="100" value="${Math.round(t.vol*100)}" title="Volumen"></div><div class="vu tv" title="Nivel (también muestra tu entrada cuando monitoreas)"><i></i></div>${t.open?ioPanel(t,i):''}`;
   const q=s=>d.querySelector(s);
   q('.m').onclick=()=>{ t.m=!t.m; updGains(); renderTracks(); saveTrack(i); };
@@ -321,7 +395,7 @@ function placeBuffer(b,label){ let i=freeTrack(); if(i<0){ if(!confirm('Las 8 pi
 // ---- Transporte ----
 let playing=false, playStart=0, playOffset=0, srcs=[], clickOn=false, clickTimer=null;
 function stopSources(){ srcs.forEach(s=>{ try{s.stop();}catch(e){} }); srcs=[]; }
-function startPlayback(at,off){ stopSources(); TR.forEach(t=>{ if(!t.buf||off>=t.buf.duration) return; trackNodes(t); const s=ctx.createBufferSource(); s.buffer=t.buf; s.connect(t.g); s.start(at,off); srcs.push(s); });
+function startPlayback(at,off){ stopSources(); TR.forEach(t=>{ if(!t.buf||off>=t.buf.duration) return; trackNodes(t); const s=ctx.createBufferSource(); s.buffer=t.buf; s.connect(t.in); s.start(at,off); srcs.push(s); });
   updGains(); playing=true; playStart=at-off; startClick(at,off); }
 function curPos(){ return playing? Math.max(0,ctx.currentTime-playStart) : playOffset; }
 function playAll(){ init(); if(!songLen()){ toast('No hay audio en las pistas. Graba con ● REC Voz o importa un audio.'); return; } if(playOffset>=songLen()) playOffset=0;
@@ -335,21 +409,22 @@ function stopClick(){ clearInterval(clickTimer); clickTimer=null; }
 function toggleClick(){ clickOn=!clickOn; $('btnClick').classList.toggle('active',clickOn); if(playing) startClick(ctx.currentTime, curPos()); else stopClick(); }
 
 // ---- Grabar voz en pista (encima de lo que ya suena) ----
-let recNode=null, recSink=null, recFrom=0, recT0=0;
+let recNode=null, recSink=null, recFrom=0, recT0=0, recMonG=null;
 async function toggleRec(){
   try{
     init(); await ctx.resume();
-    if(!isRec){ await loadWorklet(); const m=await getMic();
+    if(!isRec){ if(testing) stopTest(true); await loadWorklet(); const m=await getMic();
       if(freeTrack()<0&&!confirm('Las 8 pistas están llenas. ¿Grabar encima de la pista '+(armed+1)+'?')){ releaseMic(); return; }
       recNode=new AudioWorkletNode(ctx,'cs-rec',{numberOfOutputs:1}); recSink=ctx.createGain(); recSink.gain.value=0; recNode.connect(recSink); recSink.connect(ctx.destination);
       recIn=(atOn&&tuneNode)? tuneNode : micNode(m,TR[armed]); recIn.connect(recNode);
+      if($('hearMe').checked&&!atOn&&!TR[armed].mon){ const ta=TR[armed]; trackNodes(ta); recMonG=ctx.createGain(); recIn.connect(recMonG); recMonG.connect(tgain(ta)>0?ta.in:master); }
       recFrom=playOffset>=songLen()?0:playOffset; recT0=ctx.currentTime+.15; recNode.port.postMessage({start:recT0});
       if(songLen()>0) startPlayback(recT0,recFrom); else { playing=true; playStart=recT0-recFrom; startClick(recT0,recFrom); }
       isRec=true; $('btnRec').classList.add('recording'); $('btnRec').textContent='⏹ Detener toma'; $('status').textContent='● GRABANDO en pista '+((freeTrack()<0?armed:freeTrack())+1)+(atOn?' (con autotune)':'');
     } else {
       isRec=false; const node=recNode; recNode=null;
       const blocks=await new Promise(res=>{ node.port.onmessage=e=>res(e.data); node.port.postMessage('stop'); });
-      try{ recIn.disconnect(node); }catch(e){} node.disconnect(); recSink.disconnect();
+      try{ recIn.disconnect(node); }catch(e){} if(recMonG){ try{ recIn.disconnect(recMonG); }catch(e){} recMonG.disconnect(); recMonG=null; } node.disconnect(); recSink.disconnect();
       stopSources(); playing=false; stopClick(); playOffset=0; $('btnRec').classList.remove('recording'); $('btnRec').textContent='● REC Voz';
       const sr=ctx.sampleRate, lat=Math.round(((ctx.outputLatency||0)+(ctx.baseLatency||0))*sr); let len=blocks.reduce((a,b)=>a+b.length,0);
       releaseMic();
@@ -391,8 +466,9 @@ function vidRemove(){ if(vidTrack<0) return; const i=vidTrack; dropVid(TR[i]); s
 // ---- Exportar WAV (mezcla de pistas) ----
 const stamp=()=>new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
 function download(blob,name){ const url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000); }
-async function mixdown(sr){ sr=sr||ctx.sampleRate; const L=songLen(), off=new OfflineAudioContext(2,Math.ceil(L*sr),sr), mg=off.createGain(); mg.gain.value=$('masterVol').value/100; mg.connect(off.destination);
-  TR.forEach(t=>{ if(!t.buf||!tgain(t)||t.out==='guia') return; const s=off.createBufferSource(); s.buffer=t.buf; const g=off.createGain(), pn=off.createStereoPanner(); g.gain.value=tgain(t); pn.pan.value=t.pan||0; s.connect(g); g.connect(pn); pn.connect(mg); s.start(0); });
+async function mixdown(sr){ sr=sr||ctx.sampleRate; const L=songLen(), act=TR.filter(t=>t.buf&&tgain(t)&&t.out!=='guia'), tail=act.some(t=>{ const f=fxOf(t); return f.rev||f.dly; })?2.5:0;
+  const off=new OfflineAudioContext(2,Math.ceil((L+tail)*sr),sr), mg=off.createGain(); mg.gain.value=$('masterVol').value/100; mg.connect(off.destination); const rv=makeRevBus(off,mg);
+  act.forEach(t=>{ const s=off.createBufferSource(); s.buffer=t.buf; const n=buildChain(off,t,mg,rv); n.g.gain.value=tgain(t); s.connect(n.lo); s.start(0); });
   const r=await off.startRendering(), L0=r.getChannelData(0), R0=r.getChannelData(1); let pk=0; for(let i=0;i<L0.length;i++){ const v=Math.max(Math.abs(L0[i]),Math.abs(R0[i])); if(v>pk) pk=v; }
   return {L0,R0,sr,k:pk>0.98?0.98/pk:1}; }
 function toI16(x,k,from,to){ const o=new Int16Array(to-from); for(let i=from;i<to;i++){ const s=Math.max(-1,Math.min(1,x[i]*k)); o[i-from]=s<0?s*32768:s*32767; } return o; }
@@ -607,14 +683,14 @@ function frame(){ const W=wave.width=Math.round(wave.clientWidth*devicePixelRati
   if(!L){ g.fillStyle='#667'; g.font=(12*devicePixelRatio)+'px system-ui'; g.fillText('Graba (● REC Voz) o importa audio para ver tus pistas aquí',10,H-10); }
   g.fillStyle='#fff'; g.font='bold '+(11*devicePixelRatio)+'px system-ui'; const tx=fmtT(pos)+(L?' / '+fmtT(L):''); g.fillText(tx,W-g.measureText(tx).width-8,14*devicePixelRatio);
   if(playing&&!isRec&&pos>=songLen()&&songLen()>0){ stopSources(); playing=false; playOffset=0; stopClick(); $('status').textContent='Fin'; }
-  syncVideo(); requestAnimationFrame(frame); }
+  syncVideo(); inStatus(); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
 // ---- Guardar pistas en el navegador (IndexedDB) ----
 let dbP=null; function db(){ return dbP||(dbP=new Promise((res,rej)=>{ const r=indexedDB.open('cyberstudio',1); r.onupgradeneeded=()=>r.result.createObjectStore('tracks'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); })); }
-async function saveTrack(i){ try{ const t=TR[i], d=await db(); const rec=t.buf?{sr:t.buf.sampleRate,ch:[...Array(t.buf.numberOfChannels)].map((_,c)=>t.buf.getChannelData(c).slice()),inDev:t.inDev,inCh:t.inCh,out:t.out,pan:t.pan,vol:t.vol,m:t.m,s:t.s,vid:t.vid?{blob:t.vid.blob,name:t.vid.name,off:t.vid.off}:null}:{inDev:t.inDev,inCh:t.inCh,out:t.out,pan:t.pan,vol:t.vol,m:t.m,s:t.s};
+async function saveTrack(i){ try{ const t=TR[i], d=await db(); const rec=t.buf?{sr:t.buf.sampleRate,ch:[...Array(t.buf.numberOfChannels)].map((_,c)=>t.buf.getChannelData(c).slice()),fx:t.fx||null,inDev:t.inDev,inCh:t.inCh,out:t.out,pan:t.pan,vol:t.vol,m:t.m,s:t.s,vid:t.vid?{blob:t.vid.blob,name:t.vid.name,off:t.vid.off}:null}:{fx:t.fx||null,inDev:t.inDev,inCh:t.inCh,out:t.out,pan:t.pan,vol:t.vol,m:t.m,s:t.s};
   d.transaction('tracks','readwrite').objectStore('tracks').put(rec,i); }catch(e){} }
-async function loadTracks(){ try{ const d=await db(); await Promise.all(TR.map((t,i)=>new Promise(res=>{ const q=d.transaction('tracks').objectStore('tracks').get(i); q.onsuccess=()=>{ const r=q.result; if(r){ t.inDev=r.inDev||''; t.inCh=r.inCh||'sum'; t.out=r.out||'master'; t.pan=r.pan||0; t.vol=r.vol??.75; t.m=!!r.m; t.s=!!r.s; if(r.ch&&r.ch.length){ const b=new AudioBuffer({length:r.ch[0].length,numberOfChannels:r.ch.length,sampleRate:r.sr}); r.ch.forEach((c,k)=>b.copyToChannel(c,k)); t.buf=b; t.peaks=peaksOf(b); if(r.vid&&r.vid.blob) t.vid={blob:r.vid.blob,name:r.vid.name,off:r.vid.off||0,url:URL.createObjectURL(r.vid.blob)}; } } res(); }; q.onerror=()=>res(); }))); }catch(e){} renderTracks(); refreshVideo(); }
+async function loadTracks(){ try{ const d=await db(); await Promise.all(TR.map((t,i)=>new Promise(res=>{ const q=d.transaction('tracks').objectStore('tracks').get(i); q.onsuccess=()=>{ const r=q.result; if(r){ t.fx=r.fx||null; t.inDev=r.inDev||''; t.inCh=r.inCh||'sum'; t.out=r.out||'master'; t.pan=r.pan||0; t.vol=r.vol??.75; t.m=!!r.m; t.s=!!r.s; if(r.ch&&r.ch.length){ const b=new AudioBuffer({length:r.ch[0].length,numberOfChannels:r.ch.length,sampleRate:r.sr}); r.ch.forEach((c,k)=>b.copyToChannel(c,k)); t.buf=b; t.peaks=peaksOf(b); if(r.vid&&r.vid.blob) t.vid={blob:r.vid.blob,name:r.vid.name,off:r.vid.off||0,url:URL.createObjectURL(r.vid.blob)}; } } res(); }; q.onerror=()=>res(); }))); }catch(e){} renderTracks(); refreshVideo(); }
 loadTracks(); loadDevices();
 window.addEventListener('resize',()=>renderTracks());
 
