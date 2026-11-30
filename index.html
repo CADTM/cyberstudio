@@ -16,7 +16,7 @@ input,select{background:#222;color:#fff;border:1px solid #444;padding:8px;border
 .track b{flex:1}.vu{height:8px;background:#333;border-radius:99px;overflow:hidden;flex:1}.vu i{display:block;height:100%;background:linear-gradient(90deg,#00e5ff,#ff2ea6);width:40%}
 canvas{width:100%;height:90px;background:#000;border-radius:10px}
 .pads{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}.pad{padding:14px 4px;border-radius:12px;background:#23234a;text-align:center;cursor:pointer;user-select:none;font-size:12px}.pad:active,.pad.on{background:#00e5ff;color:#000}
-.keys{display:flex;height:110px}.key{flex:1;background:#fff;color:#000;border:1px solid #000;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;cursor:pointer;border-radius:0 0 8px 8px}.key.black{background:#111;color:#fff;height:70px;margin:0 -12px;z-index:2;flex:.7}
+.keys{display:flex;height:110px}.key{flex:1;background:#fff;color:#000;border:1px solid #000;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;cursor:pointer;border-radius:0 0 8px 8px}.key.black{position:absolute;top:0;background:#111;color:#fff;height:62%;z-index:2;font-size:10px;border-radius:0 0 6px 6px;padding-bottom:6px}.key.on{background:#00e5ff!important;color:#000}
 .slider-row{display:flex;gap:8px;align-items:center;margin:6px 0}.slider-row label{width:110px;font-size:13px}.slider-row input{flex:1}
 .rec-box{background:#2a0a1e;border:2px solid #ff2ea6;border-radius:14px;padding:12px;margin-top:10px}
 @media(max-width:900px){.grid{grid-template-columns:1fr}.pads{grid-template-columns:repeat(4,1fr)}}
@@ -48,7 +48,7 @@ Al detener, se descarga solo un <b>.webm</b> con tu mix y queda en el reproducto
 <div class="slider-row"><label>Oscilador</label><select id="osc"><option value="sawtooth">Saw</option><option value="square">Square</option><option value="triangle">Triangle</option><option value="sine">Sine</option></select></div>
 <div class="slider-row"><label>Cutoff</label><input type="range" id="cutoff" min="100" max="8000" value="2000"></div>
 <div class="slider-row"><label>Attack/Release</label><input type="range" id="attack" min="0" max="100" value="10"><input type="range" id="release" min="10" max="200" value="80"></div>
-<div class="keys" id="keys"></div><p style="font-size:12px;color:#aaa">Teclado PC: A S D F G H J K = blancas</p>
+<div class="keys" id="keys"></div><p style="font-size:12px;color:#aaa">Teclado PC: A S D F G H J K L = blancas · W E T Y U O P = negras</p>
 <h3>🥁 Pads 808</h3><div class="pads" id="pads"></div></div>
 <div class="card"><h3>🎤 Autotune Pro</h3>
 <div class="slider-row"><label>Retune Speed</label><input type="range" id="retune" min="0" max="100" value="20"><b id="retuneVal">20</b></div>
@@ -71,13 +71,14 @@ function init(){ if(ctx) return; ctx=new (window.AudioContext||window.webkitAudi
 function drawWave(){ const c=document.getElementById('wave'), g=c.getContext('2d'); g.fillStyle='#000'; g.fillRect(0,0,c.width,c.height); g.strokeStyle='#00e5ff'; g.beginPath(); for(let x=0;x<c.width;x++){ let y=45+Math.sin(x*.08+Date.now()*.002)*30*Math.random()*.6; x==0?g.moveTo(x,y):g.lineTo(x,y);} g.stroke(); setTimeout(drawWave,80); } drawWave();
 const notes=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']; function freq(n){ return 261.63*Math.pow(2,n/12); }
 function playNote(n,dur=0.6){ init(); let o=ctx.createOscillator(), f=ctx.createBiquadFilter(), g=ctx.createGain(); o.type=document.getElementById('osc').value; o.frequency.value=freq(n); f.type='lowpass'; f.frequency.value=+document.getElementById('cutoff').value; g.gain.setValueAtTime(0,ctx.currentTime); g.gain.linearRampToValueAtTime(.4,ctx.currentTime+.02); g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+dur); o.connect(f); f.connect(g); g.connect(master); o.start(); o.stop(ctx.currentTime+dur+0.1); document.getElementById('noteDet').textContent=notes[((n%12)+12)%12]; document.getElementById('noteCorr').textContent=document.getElementById('keySel').value+' '+document.getElementById('scaleSel').value; }
-let keysEl=document.getElementById('keys'); for(let i=0;i<14;i++){ let d=document.createElement('div'); d.className=(i%7==1||i%7==4)?'key black':'key'; d.textContent=notes[i%12]; d.onpointerdown=()=>{playNote(i); d.classList.add('on'); setTimeout(()=>d.classList.remove('on'),300)}; keysEl.appendChild(d); }
-document.addEventListener('keydown',e=>{ const map={a:0,s:2,d:4,f:5,g:7,h:9,j:11,k:12}; if(map[e.key]!=null) playNote(map[e.key]); });
+let keysEl=document.getElementById('keys'); keysEl.style.position='relative'; const KEYEL={}; const NW=15; let wi=0; for(let i=0;i<=24;i++){ const neg=[1,3,6,8,10].includes(i%12); let d=document.createElement('div'); d.className=neg?'key black':'key'; d.textContent=notes[i%12]+(i%12===0?(4+Math.floor(i/12)):''); if(neg){ d.style.left='calc('+(wi*100/NW)+'% - '+(100/NW*.3)+'%)'; d.style.width=(100/NW*.6)+'%'; } else wi++; d.onpointerdown=()=>pressKey(i); keysEl.appendChild(d); KEYEL[i]=d; }
+function pressKey(i){ playNote(i); const d=KEYEL[i]; if(d){ d.classList.add('on'); setTimeout(()=>d.classList.remove('on'),300); } }
+document.addEventListener('keydown',e=>{ if(e.repeat||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const map={a:0,w:1,s:2,e:3,d:4,f:5,t:6,g:7,y:8,h:9,u:10,j:11,k:12,o:13,l:14,p:15,'ñ':16,';':16}; const k=e.key.toLowerCase(); if(map[k]!=null) pressKey(map[k]); });
 function setPreset(p){ const o=document.getElementById('osc'), c=document.getElementById('cutoff'); if(p=='lead'){o.value='sawtooth';c.value=3200} if(p=='bass'){o.value='square';c.value=500} if(p=='pad'){o.value='sine';c.value=1500} if(p=='pluck'){o.value='triangle';c.value=4000} if(p=='sub'){o.value='sine';c.value=200} alert('Preset: '+p); }
 const drums=['KICK 808','SNARE','HIHAT','CLAP','OPEN HAT','RIM','TOM','SHAKER','808 BASS','COWBELL','CRASH','PERC','VOCAL YEAH','ADLIB','FX RISER','KICK 2'];
 let padsEl=document.getElementById('pads'); drums.forEach((d,i)=>{ let el=document.createElement('div'); el.className='pad'; el.textContent=d; el.onclick=()=>{ init(); let o=ctx.createOscillator(), g=ctx.createGain(); o.frequency.value=i==0?55:i==1?180:800; o.type=i<2?'sine':'square'; g.gain.setValueAtTime(.5,ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.25); o.connect(g); g.connect(master); o.start(); o.stop(ctx.currentTime+.3); el.classList.add('on'); setTimeout(()=>el.classList.remove('on'),200); }; padsEl.appendChild(el); });
 let tracksEl=document.getElementById('tracks'); for(let i=1;i<=8;i++){ tracksEl.innerHTML+=`<div class="track"><b>Pista ${i}</b><button>M</button><button>S</button><button>●</button><input type="range" style="width:70px" value="75"><div class="vu" style="width:60px"><i></i></div></div>`; }
-async function toggleRec(){ init(); if(!isRec){ let s=await navigator.mediaDevices.getUserMedia({audio:true}); rec=new MediaRecorder(s); chunks=[]; rec.ondataavailable=e=>chunks.push(e.data); rec.onstop=()=>{ let b=new Blob(chunks,{type:'audio/webm'}); let u=URL.createObjectURL(b); new Audio(u).play(); alert('Toma grabada'); }; rec.start(); isRec=true; document.getElementById('status').textContent='● GRABANDO VOZ...'; } else { rec.stop(); isRec=false; document.getElementById('status').textContent='Toma lista'; } }
+async function toggleRec(){ init(); if(!isRec){ let s=await navigator.mediaDevices.getUserMedia({audio:true}); rec=new MediaRecorder(s); chunks=[]; rec.ondataavailable=e=>chunks.push(e.data); rec.onstop=()=>{ s.getTracks().forEach(t=>t.stop()); let b=new Blob(chunks,{type:'audio/webm'}); let u=URL.createObjectURL(b); new Audio(u).play(); alert('Toma grabada'); }; rec.start(); isRec=true; document.getElementById('status').textContent='● GRABANDO VOZ...'; } else { rec.stop(); isRec=false; document.getElementById('status').textContent='Toma lista'; } }
 function playAll(){ init(); document.getElementById('status').textContent='▶ Reproduciendo...'; } function stopAll(){ document.getElementById('status').textContent='⏹ Stop'; }
 function addClip(){ document.getElementById('fileInput').click(); } document.getElementById('fileInput').onchange=e=>{ alert('Importado: '+e.target.files[0].name); };
 function exportWav(){ alert('Export listo - usa también Grabar Lo Que Se Escucha para bajar tu mix completo en .webm'); }
@@ -85,7 +86,7 @@ function loadPreset(p){ let r=document.getElementById('retune'); if(p=='travis')
 document.getElementById('retune').oninput=e=>document.getElementById('retuneVal').textContent=e.target.value;
 document.getElementById('samplePitch').oninput=e=>document.getElementById('pitchVal').textContent=e.target.value+' st';
 let myPresets=JSON.parse(localStorage.getItem('cyber_presets')||'[]'); function renderPresets(){ document.getElementById('myPresets').innerHTML=myPresets.map((p,i)=>`<button onclick="loadMy(${i})">${p.name}</button> <button onclick="delMy(${i})">✕</button>`).join(' '); } function savePreset(){ let n=document.getElementById('presetName').value||'Mi Preset '+(myPresets.length+1); myPresets.push({name:n,retune:document.getElementById('retune').value,key:document.getElementById('keySel').value}); localStorage.setItem('cyber_presets',JSON.stringify(myPresets)); renderPresets(); alert('Guardado: '+n); } function loadMy(i){ document.getElementById('retune').value=myPresets[i].retune; document.getElementById('keySel').value=myPresets[i].key; } function delMy(i){ myPresets.splice(i,1); localStorage.setItem('cyber_presets',JSON.stringify(myPresets)); renderPresets(); } renderPresets();
-async function recSampler(){ init(); let s=await navigator.mediaDevices.getUserMedia({audio:true}); let r=new MediaRecorder(s), c=[]; r.ondataavailable=e=>c.push(e.data); r.onstop=async()=>{ let b=new Blob(c); samplerBuffer=await ctx.decodeAudioData(await b.arrayBuffer()).catch(()=>null); alert('Voz en Sampler lista'); }; r.start(); setTimeout(()=>r.stop(),3000); alert('Grabando voz 3 seg...'); }
+async function recSampler(){ init(); let s=await navigator.mediaDevices.getUserMedia({audio:true}); let r=new MediaRecorder(s), c=[]; r.ondataavailable=e=>c.push(e.data); r.onstop=async()=>{ s.getTracks().forEach(t=>t.stop()); let b=new Blob(c); samplerBuffer=await ctx.decodeAudioData(await b.arrayBuffer()).catch(()=>null); alert('Voz en Sampler lista'); }; r.start(); setTimeout(()=>r.stop(),3000); alert('Grabando voz 3 seg...'); }
 let sp=document.getElementById('samplerPads'); for(let i=1;i<=8;i++){ let el=document.createElement('div'); el.className='pad'; el.textContent='VOZ '+i; el.onclick=()=>{ if(!samplerBuffer){ alert('Primero graba o importa voz'); return; } let src=ctx.createBufferSource(); src.buffer=samplerBuffer; src.playbackRate.value=Math.pow(2,(+document.getElementById('samplePitch').value+(i-1))/12); let g=ctx.createGain(); g.gain.value=.8; src.connect(g); g.connect(master); src.start(); }; sp.appendChild(el); }
 document.getElementById('samplerFile').onchange=async e=>{ init(); samplerBuffer=await ctx.decodeAudioData(await e.target.files[0].arrayBuffer()); alert('Voz importada: '+e.target.files[0].name); };
 function chop(){ alert('Chop en 8 listo - pads VOZ 1-8'); }
@@ -99,7 +100,7 @@ async function toggleLoopbackRec(){
   try{
     loopDest = ctx.createMediaStreamDestination();
     // Todo lo interno del estudio pasa por master -> loopDest
-    master.connect(loopDest);
+    if(document.getElementById('includeSystem').checked) master.connect(loopDest);
     let tracks=[];
     if(document.getElementById('includeSystem').checked) tracks.push(loopDest.stream.getAudioTracks()[0]);
     if(document.getElementById('includeMic').checked){
@@ -107,9 +108,8 @@ async function toggleLoopbackRec(){
         loopMicStream = await navigator.mediaDevices.getUserMedia({audio:true});
         let micSrc = ctx.createMediaStreamSource(loopMicStream);
         loopMicGain = ctx.createGain(); loopMicGain.gain.value=1;
-        micSrc.connect(loopMicGain); loopMicGain.connect(master);
-        let micDest = ctx.createMediaStreamDestination(); micSrc.connect(micDest);
-        tracks.push(micDest.stream.getAudioTracks()[0]);
+        micSrc.connect(loopMicGain); loopMicGain.connect(loopDest);   // directo a la grabación, sin pasar por las bocinas
+        if(!tracks.length) tracks.push(loopDest.stream.getAudioTracks()[0]);
       }catch(e){ console.log('Mic no disponible, solo interno'); }
     }
     if(tracks.length===0){ alert('Activa al menos una opción: interno o micro'); return; }
@@ -124,7 +124,7 @@ async function toggleLoopbackRec(){
     document.getElementById('status').textContent='● GRABANDO DENTRO DE LA PC... todo lo que suena se está capturando';
   }catch(e){ alert('No se pudo: '+e.message); }
 }
-function stopLoopback(){ try{ loopRec.stop(); }catch(e){} clearInterval(loopTimerInt); if(loopMicStream) loopMicStream.getTracks().forEach(t=>t.stop()); document.getElementById('btnLoopback').textContent='🎧 Grabar Lo Que Se Escucha'; document.getElementById('btnLoopback').style.background='#ff2ea6'; }
+function stopLoopback(){ try{ loopRec.stop(); }catch(e){} try{ master.disconnect(loopDest); }catch(e){} try{ loopMicGain&&loopMicGain.disconnect(); }catch(e){} clearInterval(loopTimerInt); if(loopMicStream) loopMicStream.getTracks().forEach(t=>t.stop()); document.getElementById('btnLoopback').textContent='🎧 Grabar Lo Que Se Escucha'; document.getElementById('btnLoopback').style.background='#ff2ea6'; }
 function finishLoopback(){
   let blob=new Blob(loopChunks,{type:'audio/webm'}); let url=URL.createObjectURL(blob);
   let a=document.createElement('a'); let name='CyberStudio-Mix-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.webm'; a.href=url; a.download=name; a.click();
@@ -148,4 +148,5 @@ async function recordSystemAudio(){
 let deferredPrompt=null; window.addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); deferredPrompt=e; document.getElementById('installBar').style.display='block'; });
 document.getElementById('installBar').onclick=async()=>{ if(deferredPrompt){ deferredPrompt.prompt(); let r=await deferredPrompt.userChoice; if(r.outcome==='accepted') document.getElementById('installBar').style.display='none'; } else { alert('Menú ⋮ > Instalar app / Agregar a pantalla de inicio'); } };
 if('serviceWorker' in navigator){ window.addEventListener('load',()=>{ navigator.serviceWorker.register('./sw.js').catch(()=>{}); }); }
-</script></body></html>
+</script><footer style="text-align:center;padding:18px;color:#8888aa;font-size:12px;letter-spacing:.15em">CyberStudio · <b style="color:#00e5ff">@cybercadtm</b></footer>
+</body></html>
