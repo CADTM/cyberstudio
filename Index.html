@@ -31,18 +31,20 @@ canvas{width:100%;height:90px;background:#000;border-radius:10px}
 <button id="btnLoopback" onclick="toggleLoopbackRec()" style="background:#ff2ea6">🎧 Grabar Lo Que Se Escucha</button>
 <button onclick="recordSystemAudio()" style="background:#333">🖥️ Grabar Audio Interno PC</button>
 <audio id="loopPlayer" controls style="display:none;width:220px;height:36px;vertical-align:middle"></audio>
-<span id="status">Listo</span>
+<button onclick="document.getElementById('misGrabacionesCard').scrollIntoView({behavior:'smooth',block:'center'}); document.getElementById('misGrabacionesCard').style.outline='4px solid #00e5ff'; setTimeout(()=>document.getElementById('misGrabacionesCard').style.outline='none',2000)" style="background:#00e5ff;color:#000">💾 Ver Mis Grabaciones ↓</button><span id="status">Listo</span>
 </div>
 <div class="grid">
 <div class="card"><h3>🎚️ Pistas (8)</h3><div id="tracks"></div><button onclick="addClip()">+ Importar Audio</button><input type="file" id="fileInput" accept="audio/*" hidden>
 <div class="rec-box"><h3 style="margin:0 0 8px">🎧 Grabar DENTRO de la PC</h3><p style="font-size:13px;line-height:1.5;margin:0">Esto graba <b>todo lo que suena dentro de tu PC</b>: tu sinte + pads + sampler + voz con autotune + lo que suene en YouTube / Spotify / otra pestaña.<br><br>
 <b>Opción 1 - Rápida:</b> Dale a <b>Grabar Lo Que Se Escucha</b> arriba. Captura el mix interno del estudio + tu micro.<br>
 <b>Opción 2 - Sistema:</b> Dale a <b>Grabar Audio Interno PC</b>. Elige la pestaña / ventana y activa <b>"Compartir audio de pestaña"</b>. Así grabas YouTube, Spotify, etc.<br><br>
-Al detener, se descarga solo un <b>.webm</b> con tu mix y queda en el reproductor para escucharlo.</p>
+Al detener, tu mix queda guardado AQUÍ ABAJO en <b>💾 Mis Grabaciones Internas</b> (justo debajo de este cuadro) + te pregunta si también lo quieres descargar.</p>
 <label style="font-size:13px"><input type="checkbox" id="includeMic" checked> Incluir mi micrófono junto con lo interno</label><br>
 <label style="font-size:13px"><input type="checkbox" id="includeSystem" checked> Incluir audio interno del estudio</label><br><br>
 <button onclick="toggleLoopbackRec()" style="background:#ff2ea6;width:100%">● EMPEZAR A GRABAR LO INTERNO</button>
-<p id="loopTimer" style="text-align:center;font-weight:800">00:00</p></div></div>
+<p id="loopTimer" style="text-align:center;font-weight:800">00:00</p></div><div id="misGrabacionesCard" class="card" style="margin-top:12px;border:3px solid #ff2ea6;box-shadow:0 0 25px rgba(255,46,166,.35)"><h3 style="margin:0">💾 Mis Grabaciones Internas — AQUÍ QUEDAN</h3><p style="font-size:13px;color:#fff">Todo lo que grabes dentro de la PC aparece AQUÍ abajo como pista. Si dice "Aún no hay grabaciones" es que todavía no has grabado nada con el botón rosa.</p><div id="misGrabaciones"><p style="color:#888;font-size:13px">Aún no hay grabaciones. Dale a 🎧 Grabar Lo Que Se Escucha y luego a DETENER.</p></div><button onclick="clearRecordings()" style="background:#333">🗑 Limpiar grabaciones</button></div></div>
+
+
 <div class="card"><h3>🌊 Timeline</h3><canvas id="wave" width="800" height="90"></canvas>
 <h3>🎹 Sinte</h3><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button onclick="setPreset('lead')">Neon Lead</button><button onclick="setPreset('bass')">Cyber Bass</button><button onclick="setPreset('pad')">Pad Espacial</button><button onclick="setPreset('pluck')">Pluck Tijuana</button><button onclick="setPreset('sub')">808 Sub</button></div>
 <div class="slider-row"><label>Oscilador</label><select id="osc"><option value="sawtooth">Saw</option><option value="square">Square</option><option value="triangle">Triangle</option><option value="sine">Sine</option></select></div>
@@ -125,13 +127,92 @@ async function toggleLoopbackRec(){
   }catch(e){ alert('No se pudo: '+e.message); }
 }
 function stopLoopback(){ try{ loopRec.stop(); }catch(e){} clearInterval(loopTimerInt); if(loopMicStream) loopMicStream.getTracks().forEach(t=>t.stop()); document.getElementById('btnLoopback').textContent='🎧 Grabar Lo Que Se Escucha'; document.getElementById('btnLoopback').style.background='#ff2ea6'; }
+
+let myRecordings = JSON.parse(localStorage.getItem('cyberstudio_recordings_meta')||'[]');
+let recordingBlobs = {};
 function finishLoopback(){
   let blob=new Blob(loopChunks,{type:'audio/webm'}); let url=URL.createObjectURL(blob);
-  let a=document.createElement('a'); let name='CyberStudio-Mix-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.webm'; a.href=url; a.download=name; a.click();
-  let p=document.getElementById('loopPlayer'); p.src=url; p.style.display='block';
-  alert('✅ Mix grabado DENTRO de la PC y descargado: '+name);
-  document.getElementById('status').textContent='Mix guardado: '+name;
+  let name='Mix-Interno-'+new Date().toLocaleString('es-MX').replace(/[/:]/g,'-');
+  let id='rec_'+Date.now();
+  recordingBlobs[id]=blob;
+  // Guardar blob en IndexedDB para que persista al recargar
+  try{ saveRecordingToDB(id,name,blob); }catch(e){ console.log('IDB',e); }
+  myRecordings.unshift({id:id, name:name, date:new Date().toLocaleString('es-MX'), dur: fmt(loopSecs)});
+  localStorage.setItem('cyberstudio_recordings_meta', JSON.stringify(myRecordings));
+  renderRecordings(url, id);
+  let p=document.getElementById('loopPlayer'); if(p){ p.src=url; p.style.display='block'; }
+  document.getElementById('status').textContent='✅ Grabación guardada como pista: '+name;
+  // Preguntar si descarga también
+  setTimeout(()=>{ if(confirm('✅ Grabación guardada COMO PISTA en el estudio.\n\n¿También la descargo como archivo .webm?')){ let a=document.createElement('a'); a.href=url; a.download=name+'.webm'; a.click(); } },300);
 }
+function renderRecordings(lastUrl, lastId){
+  let box=document.getElementById('misGrabaciones'); if(!box) return;
+  if(myRecordings.length===0){ box.innerHTML='<p style="color:#888">Sin grabaciones aún.</p>'; return; }
+  box.innerHTML = myRecordings.map((r,i)=>`
+    <div style="background:#1c1c33;padding:10px;border-radius:10px;margin-bottom:8px;border-left:4px solid #ff2ea6">
+      <b>🎧 ${r.name}</b> <span style="color:#aaa;font-size:12px">${r.date} • ${r.dur||''}</span><br>
+      <audio controls style="width:100%;height:36px;margin:6px 0" ${r.id===lastId?`src="${lastUrl}"`:''} data-rec="${r.id}"></audio>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button onclick="playRecording('${r.id}')">▶ Reproducir</button>
+        <button onclick="sendToTrack('${r.id}')">➕ A Pista ${ (i%8)+1 }</button>
+        <button onclick="sendToSamplerFromRec('${r.id}')">🎤 Al Sampler</button>
+        <button onclick="downloadRecording('${r.id}')">⬇ Descargar</button>
+        <button onclick="renameRecording('${r.id}')">✏️ Renombrar</button>
+        <button onclick="deleteRecording('${r.id}')" style="background:#333">🗑</button>
+      </div>
+    </div>`).join('');
+  // Cargar audios desde IndexedDB para los que no son el último
+  myRecordings.forEach(r=>{ if(r.id!==lastId) loadRecordingFromDB(r.id); });
+}
+async function playRecording(id){
+  let el=document.querySelector(`audio[data-rec="${id}"]`);
+  if(el && el.src){ el.play(); return; }
+  let blob = recordingBlobs[id] || await getRecordingFromDB(id);
+  if(blob){ el.src=URL.createObjectURL(blob); el.play(); } else alert('No se encontró el audio. Puede que se haya limpiado el caché.');
+}
+async function sendToTrack(id){
+  let blob = recordingBlobs[id] || await getRecordingFromDB(id);
+  if(!blob){ alert('No se encontró el audio'); return; }
+  let url=URL.createObjectURL(blob);
+  // Crear elemento de pista asignada
+  let tracksEl=document.getElementById('tracks');
+  let r=myRecordings.find(x=>x.id===id);
+  let div=document.createElement('div'); div.className='track'; div.style.borderLeftColor='#ff2ea6';
+  div.innerHTML=`<b>🎧 ${r?r.name:'Grabación'}</b><audio controls src="${url}" style="width:160px;height:32px"></audio><button onclick="this.parentElement.remove()">✕</button>`;
+  tracksEl.appendChild(div);
+  alert('✅ Enviado a Pistas. Ahora lo puedes reproducir junto con lo demás y volver a grabarlo en el mix.');
+}
+async function sendToSamplerFromRec(id){
+  let blob = recordingBlobs[id] || await getRecordingFromDB(id);
+  if(!blob){ alert('No se encontró el audio'); return; }
+  try{ init(); samplerBuffer=await ctx.decodeAudioData(await blob.arrayBuffer()); alert('✅ Enviado al Sampler. Ahora toca los pads VOZ 1-8 o usa modo Chromatic.'); }catch(e){ alert('No se pudo cargar en sampler: '+e.message); }
+}
+async function downloadRecording(id){
+  let blob = recordingBlobs[id] || await getRecordingFromDB(id);
+  if(!blob){ alert('No se encontró'); return; }
+  let a=document.createElement('a'); a.href=URL.createObjectURL(blob); let r=myRecordings.find(x=>x.id===id); a.download=(r?r.name:'mix')+'.webm'; a.click();
+}
+function renameRecording(id){
+  let n=prompt('Nuevo nombre para la grabación:'); if(!n) return;
+  let r=myRecordings.find(x=>x.id===id); if(r) r.name=n; localStorage.setItem('cyberstudio_recordings_meta', JSON.stringify(myRecordings)); renderRecordings();
+}
+function deleteRecording(id){
+  if(!confirm('¿Borrar esta grabación?')) return;
+  myRecordings=myRecordings.filter(x=>x.id!==id); delete recordingBlobs[id]; try{ deleteRecordingFromDB(id); }catch(e){}
+  localStorage.setItem('cyberstudio_recordings_meta', JSON.stringify(myRecordings)); renderRecordings();
+}
+function clearRecordings(){ if(!confirm('¿Borrar TODAS las grabaciones?')) return; myRecordings=[]; recordingBlobs={}; localStorage.removeItem('cyberstudio_recordings_meta'); try{ clearDB(); }catch(e){} renderRecordings(); }
+// IndexedDB para persistir audios
+let dbPromise=null;
+function openDB(){ if(dbPromise) return dbPromise; dbPromise=new Promise((res,rej)=>{ let req=indexedDB.open('CyberStudioDB',1); req.onupgradeneeded=e=>{ let db=e.target.result; if(!db.objectStoreNames.contains('recordings')) db.createObjectStore('recordings'); }; req.onsuccess=e=>res(e.target.result); req.onerror=e=>rej(e); }); return dbPromise; }
+async function saveRecordingToDB(id,name,blob){ let db=await openDB(); db.transaction(['recordings'],'readwrite').objectStore('recordings').put(blob,id); }
+async function getRecordingFromDB(id){ let db=await openDB(); return new Promise((res,rej)=>{ let req=db.transaction(['recordings']).objectStore('recordings').get(id); req.onsuccess=()=>res(req.result); req.onerror=()=>res(null); }); }
+async function loadRecordingFromDB(id){ let blob=await getRecordingFromDB(id); if(blob){ recordingBlobs[id]=blob; let el=document.querySelector(`audio[data-rec="${id}"]`); if(el) el.src=URL.createObjectURL(blob); } }
+async function deleteRecordingFromDB(id){ let db=await openDB(); db.transaction(['recordings'],'readwrite').objectStore('recordings').delete(id); }
+async function clearDB(){ let db=await openDB(); db.transaction(['recordings'],'readwrite').objectStore('recordings').clear(); }
+// Render al cargar
+setTimeout(()=>{ try{ renderRecordings(); }catch(e){} },500);
+
 // Grabar audio de OTRA pestaña / ventana / sistema completo
 async function recordSystemAudio(){
   try{
