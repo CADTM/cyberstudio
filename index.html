@@ -59,7 +59,7 @@ Al detener, se descarga solo un <b>.webm</b> con tu mix y queda en el reproducto
 <button onclick="toggleLoopbackRec()" style="background:#ff2ea6;width:100%">● EMPEZAR A GRABAR LO INTERNO</button>
 <p id="loopTimer" style="text-align:center;font-weight:800">00:00</p></div></div>
 <div class="card"><div id="vidBox" class="vid-box" hidden><video id="vid" muted playsinline preload="auto"></video>
-<div class="row"><span>🎬 <b id="vidName" style="color:#fff">Video</b> · se mueve junto con ▶ Play y ● REC</span><span style="flex:1"></span><button onclick="vidFull()">⛶ Pantalla completa</button><button class="pink" id="btnVidExp" onclick="exportVideo()">🎬 Exportar video con mezcla</button><button onclick="vidRemove()" title="Quita solo la imagen; el audio se queda en la pista">✕ Quitar video</button></div></div>
+<div class="row"><span>🎬 <b id="vidName" style="color:#fff">Video</b> · solo para ver mientras grabas · se mueve junto con ▶ Play y ● REC</span><span style="flex:1"></span><button onclick="vidFull()">⛶ Pantalla completa</button><button onclick="vidRemove()" title="Quita solo la imagen; el audio se queda en la pista">✕ Quitar video</button></div></div>
 <h3>🌊 Timeline</h3><canvas id="wave" width="800" height="90"></canvas>
 <h3>🎹 Sinte</h3><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button onclick="setPreset('lead')">Neon Lead</button><button onclick="setPreset('bass')">Cyber Bass</button><button onclick="setPreset('pad')">Pad Espacial</button><button onclick="setPreset('pluck')">Pluck Tijuana</button><button onclick="setPreset('sub')">808 Sub</button></div>
 <div class="slider-row"><label>Oscilador</label><select id="osc"><option value="sawtooth">Saw</option><option value="square">Square</option><option value="triangle">Triangle</option><option value="sine">Sine</option></select></div>
@@ -341,31 +341,6 @@ function syncVideo(){ if(vidTrack<0||!TR[vidTrack].vid||vidEl.readyState<1) retu
   else { if(!vidEl.paused) vidEl.pause(); vidEl.playbackRate=1; if(!playing&&!vidEl.seeking&&Math.abs(vidEl.currentTime-Math.min(want,dur))>0.05) vidEl.currentTime=Math.min(want,dur); } }
 function vidFull(){ const b=$('vidBox'); if(document.fullscreenElement) document.exitFullscreen(); else if(b.requestFullscreen) b.requestFullscreen().catch(()=>{}); else if(vidEl.webkitEnterFullscreen) vidEl.webkitEnterFullscreen(); }
 function vidRemove(){ if(vidTrack<0) return; const i=vidTrack; dropVid(TR[i]); saveTrack(i); renderTracks(); refreshVideo(); toast('Video quitado; el audio sigue en la pista '+(i+1)); }
-async function exportVideo(){ const i=vidTrack; if(i<0) return; init(); if(exporting) return; const L=songLen();
-  if(!HTMLCanvasElement.prototype.captureStream||!window.MediaRecorder){ toast('Este navegador no puede exportar video. Usa Chrome o Edge en la PC.',4500); return; }
-  const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1.42E01E,opus','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
-  if(!mime){ toast('Este navegador no puede grabar video'); return; }
-  if(!confirm('El video se arma en tiempo real: tarda lo mismo que la canción ('+fmtT(L)+'). Deja esta pestaña abierta y a la vista hasta que termine. ¿Empezar?')) return;
-  stopAll(); exporting=true; const btn=$('btnVidExp'), label=btn.textContent; btn.disabled=true; btn.textContent='⏳ Mezclando…';
-  let v=null, src=null, iv=null;
-  try{ const mix=await mixdown(ctx.sampleRate), mb=ctx.createBuffer(2,mix.L0.length,mix.sr); mb.getChannelData(0).set(mix.L0.map(x=>x*mix.k)); mb.getChannelData(1).set(mix.R0.map(x=>x*mix.k));
-    v=document.createElement('video'); v.muted=true; v.playsInline=true; v.preload='auto'; v.src=TR[i].vid.url;
-    await new Promise((res,rej)=>{ v.onloadeddata=res; v.onerror=()=>rej(new Error('no se pudo abrir el video')); });
-    const off=TR[i].vid.off, sc=Math.min(1,1280/(v.videoWidth||1280)), cv=document.createElement('canvas'); cv.width=Math.max(2,Math.round((v.videoWidth||1280)*sc/2)*2); cv.height=Math.max(2,Math.round((v.videoHeight||720)*sc/2)*2);
-    const g=cv.getContext('2d'); g.fillStyle='#000'; g.fillRect(0,0,cv.width,cv.height);
-    v.currentTime=Math.min(off,v.duration||off); await new Promise(r=>{ v.onseeked=r; setTimeout(r,1500); }); g.drawImage(v,0,0,cv.width,cv.height);
-    const dest=ctx.createMediaStreamDestination(); src=ctx.createBufferSource(); src.buffer=mb; src.connect(dest); src.connect(ctx.destination);
-    const rec=new MediaRecorder(new MediaStream([...cv.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]),{mimeType:mime,videoBitsPerSecond:5000000,audioBitsPerSecond:192000});
-    const chunks=[], done=new Promise(r=>rec.onstop=r); rec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); }; rec.start(500);
-    const t0=ctx.currentTime+0.2; src.start(t0); setTimeout(()=>v.play().catch(()=>{}),200);
-    await new Promise(res=>{ iv=setInterval(()=>{ const el=ctx.currentTime-t0; if(el>=L){ clearInterval(iv); res(); return; } const want=off+Math.max(0,el);
-      if(want<v.duration){ if(Math.abs(v.currentTime-want)>0.25&&!v.seeking) v.currentTime=want; } else if(!v.paused) v.pause();
-      g.drawImage(v,0,0,cv.width,cv.height); btn.textContent='⏺ Grabando video '+Math.max(0,Math.round(el/L*100))+'%'; },1000/30); });
-    rec.stop(); await done; const ext=mime.includes('mp4')?'mp4':'webm', blob=new Blob(chunks,{type:mime.split(';')[0]});
-    download(blob,'CyberStudio-Video-'+stamp()+'.'+ext); toast('✅ Video '+ext.toUpperCase()+' descargado ('+fmtT(L)+', '+(blob.size/1048576).toFixed(1)+' MB)',4000);
-  }catch(e){ toast('No se pudo exportar el video: '+e.message,4500); }
-  clearInterval(iv); try{ src&&src.stop(); }catch(e){} if(v){ v.pause(); v.removeAttribute('src'); }
-  exporting=false; btn.disabled=false; btn.textContent=label; }
 
 // ---- Exportar WAV (mezcla de pistas) ----
 const stamp=()=>new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');

@@ -39,13 +39,13 @@ footer{text-align:center;padding:24px;color:#8888aa;font-size:12px;letter-spacin
 <div id="content"></div>
 
 <h2 id="recetas">🍳 Recetas paso a paso<small>Trabajos completos combinando varias opciones</small></h2>
-<div class="recipe"><h3>🎬 Cantar sobre un video de karaoke y sacar tu video</h3><ol>
+<div class="recipe"><h3>🎬 Cantar viendo la letra de un video de karaoke</h3><ol>
 <li>Consigue el video de karaoke (MP4) con la letra en pantalla y dale <b>+ Importar Audio / Video</b>. Queda en la pista 1 con 🎬 y el video aparece arriba.</li>
 <li>Si el video trae la voz original, abre <b>✂</b> en esa pista y dale <b>🎤✕ Quitar voz</b>. El video no cambia, solo el audio.</li>
 <li>Arma (●) la pista 2, ponte <b>audífonos</b> y opcionalmente dale <b>⛶ Pantalla completa</b>.</li>
 <li>Dale <b>● REC Voz</b>: suena el karaoke, ves la letra avanzando y tu voz se graba en la pista 2, ya sincronizada.</li>
 <li>Para repetir una parte, toca el Timeline antes de esa parte, arma otra pista y graba de nuevo. Luego silencia o corta la toma que no te gustó con <b>✂</b>.</li>
-<li>Ajusta los volúmenes (karaoke más bajito, voz más arriba) y elige una salida: <b>⬇ Exportar</b> en MP3 si solo quieres el audio, o <b>🎬 Exportar video con mezcla</b> para tener el video con tu voz.</li></ol></div>
+<li>Ajusta los volúmenes (karaoke más bajito, voz más arriba) y dale <b>⬇ Exportar</b> en MP3: sale la música del video junto con tu voz. El video solo sirvió para guiarte.</li></ol></div>
 <div class="recipe"><h3>🎤 Hacer el karaoke de una canción y cantar encima</h3><ol>
 <li>Dale <b>+ Importar Audio</b> y elige la canción (MP3 o WAV <b>en estéreo</b>). Se carga en la pista armada.</li>
 <li>Toca <b>✂</b> en esa pista → <b>🎤✕ Quitar voz (karaoke)</b>. Dale <b>▶ Escuchar</b>: si se oye bien, cierra; si no, <b>↩ Deshacer</b>.</li>
@@ -94,7 +94,7 @@ footer{text-align:center;padding:24px;color:#8888aa;font-size:12px;letter-spacin
 • También se pierde lo que está al centro, como el bombo y la caja; el bajo se rescata con un filtro.<br>
 • Si la canción tiene mucho eco o reverb en la voz, queda un "fantasma" de la voz.<br>
 Para separar voz, batería, bajo y otros (stems) con calidad de estudio se necesita IA, como Demucs o servicios tipo Moises o LALAL.AI. Después puedes importar esos stems aquí, cada uno en su pista.</div>
-<div class="note"><b>Video:</b> no se corta junto con el audio. Si usas <b>🗑 Borrar selección</b> en la pista del video, después de ese punto ya no cuadran (↩ Deshacer lo arregla). Recortar y Quitar silencio sí lo mantienen cuadrado. En iPhone puede no exportar el video; úsalo en Chrome de la PC.</div>
+<div class="note"><b>Video:</b> no se corta junto con el audio. Si usas <b>🗑 Borrar selección</b> en la pista del video, después de ese punto ya no cuadran (↩ Deshacer lo arregla). Recortar y Quitar silencio sí lo mantienen cuadrado.</div>
 <div class="note"><b>Tus pistas se guardan solas</b> en el navegador de ese aparato. Si borras los datos del navegador se pierden, así que exporta en WAV lo importante. Al grabar, usa <b>audífonos</b>: si no, el micrófono graba lo que sale de las bocinas.</div>
 </main></div>
 <footer>CyberStudio · <b style="color:#00e5ff">@cybercadtm</b></footer>
@@ -151,12 +151,11 @@ const SECTIONS=[
 ['⏪ Reversa','Voltea el audio al revés.','Volteas un platillo (crash) para hacer una subida antes del coro.','Efectos de transición, sonidos raros para samples.',N],
 ['✂ Quitar silencio inicio/fin','Corta el silencio del principio y del final (deja 10 ms de margen). Ojo: si la pista estaba acomodada en el tiempo, ahora empieza en 0.','Un audio de voz con 3 s de silencio al inicio queda limpio para mandarlo.','Audios sueltos, samples y notas de voz. <b>No</b> en tomas acomodadas con el beat.',N],
 ['⬇ Exportar pista / selección','Descarga solo esa pista, o solo la selección, en el formato elegido arriba (MP3 o WAV).','Exportas el karaoke que hiciste, o un pedazo de 30 s como ringtone.','Sacar una sola pista o un recorte sin exportar toda la mezcla.',N]]},
-{id:'video',t:'🎬 Video en pista',s:'Ves el video (con la letra) mientras cantas, y todo queda sincronizado',items:[
+{id:'video',t:'🎬 Video en pista',s:'Solo para ver el video (con la letra) mientras grabas tu voz; lo que se usa al final es el audio',items:[
 ['Importar un video','Con + Importar Audio / Video eliges un MP4 o WebM. Su audio entra a una pista y el video aparece arriba del Timeline. Solo se muestra un video a la vez (el más reciente).','Descargas un video de karaoke con la letra y lo importas: queda en la pista 1 con 🎬.','Cantar leyendo la letra, o grabar encima de un video musical.',N],
 ['Video sincronizado','El video avanza junto con ▶ Play, ⏹ Stop, ● REC Voz y cuando tocas el Timeline para moverte. Va en silencio porque el sonido sale de la pista, y se adelanta o atrasa solo para quedar parejo, incluso con audífonos bluetooth.','Tocas el Timeline en 1:10 y el video salta a esa parte de la letra.','Saber exactamente dónde vas en la canción mientras cantas con audífonos.',N],
 ['Grabar cantando sobre el video','Le das ● REC Voz: suena el audio del video, ves la letra y tu voz se graba en otra pista, ya alineada con el karaoke.','Karaoke en la pista 1 y tu voz en la pista 2, cuadradas al tiempo.','Juntar tu voz con el karaoke sin tener que sincronizar nada a mano.',N],
 ['⛶ Pantalla completa','Pone el video en grande para leer la letra de lejos. La barra espaciadora sigue funcionando para Play o Stop (Esc para salir).','Pones la laptop en la mesa, te alejas con el micro y lees la letra en grande.','Grabar parado o lejos de la pantalla.',N],
-['🎬 Exportar video con mezcla','Arma un video nuevo con la imagen del video y el audio de toda tu mezcla (karaoke + tu voz + lo demás). Se graba en tiempo real: tarda lo que dura la canción y hay que dejar la pestaña a la vista. Sale en MP4 si tu navegador lo permite; si no, en WebM.','Terminas tu cover y lo exportas como video para subirlo a Facebook, TikTok o mandarlo por WhatsApp.','Publicar tu cover o karaoke como video. Funciona en Chrome o Edge de la PC.',N],
 ['✕ Quitar video','Quita solo la imagen; el audio se queda en la pista.','Ya no necesitas ver la letra y quieres más espacio en la pantalla.','Liberar pantalla sin perder el audio.',N]]},
 {id:'sinte',t:'🎹 Sinte',s:'Sintetizador para tocar melodías y bajos',items:[
 ['Presets','Neon Lead (lead brillante), Cyber Bass (bajo), Pad Espacial (suave), Pluck Tijuana (punteado) y 808 Sub (bajo profundo).','Pluck Tijuana para una melodía tipo requinto electrónico.','Arrancar rápido con un sonido que ya suena bien.'],
