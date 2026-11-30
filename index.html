@@ -39,7 +39,7 @@ button.recording{background:#ff2840!important;animation:pulse 1s infinite}@keyfr
 <label>BPM <input id="bpm" type="number" value="120" style="width:70px"></label>
 <label>Key <select id="keySel"><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option><option>A</option><option>B</option></select></label>
 <label>Escala <select id="scaleSel"><option>Mayor</option><option>Menor</option><option>Cromática</option></select></label>
-<button onclick="exportWav()">⬇ Exportar WAV</button>
+<select id="expFmt" title="Formato de exportación"><option value="mp3-320">MP3 320 kbps (máxima)</option><option value="mp3-192" selected>MP3 192 kbps (recomendado)</option><option value="mp3-128">MP3 128 kbps (ligero)</option><option value="wav">WAV (sin pérdida)</option></select><button id="btnExport" onclick="exportMix()">⬇ Exportar</button>
 <button id="btnLoopback" onclick="toggleLoopbackRec()" style="background:#ff2ea6">🎧 Grabar Lo Que Se Escucha</button>
 <button onclick="recordSystemAudio()" style="background:#333">🖥️ Grabar Audio Interno PC</button>
 <audio id="loopPlayer" controls style="display:none;width:220px;height:36px;vertical-align:middle"></audio>
@@ -313,15 +313,32 @@ $('fileInput').multiple=true;
 $('fileInput').onchange=async e=>{ init(); for(const f of e.target.files){ try{ const b=await ctx.decodeAudioData(await f.arrayBuffer()); if(placeBuffer(b,f.name)<0) break; }catch(err){ toast('No pude leer '+f.name); } } e.target.value=''; };
 
 // ---- Exportar WAV (mezcla de pistas) ----
-async function exportWav(){ init(); const L=songLen(); if(!L){ toast('No hay pistas para exportar. Graba o importa audio primero.'); return; }
-  toast('Mezclando…',6000); const sr=ctx.sampleRate, off=new OfflineAudioContext(2,Math.ceil(L*sr),sr), mg=off.createGain(); mg.gain.value=$('masterVol').value/100; mg.connect(off.destination);
+const stamp=()=>new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+function download(blob,name){ const url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000); }
+async function mixdown(sr){ sr=sr||ctx.sampleRate; const L=songLen(), off=new OfflineAudioContext(2,Math.ceil(L*sr),sr), mg=off.createGain(); mg.gain.value=$('masterVol').value/100; mg.connect(off.destination);
   TR.forEach(t=>{ if(!t.buf||!tgain(t)) return; const s=off.createBufferSource(); s.buffer=t.buf; const g=off.createGain(); g.gain.value=tgain(t); s.connect(g); g.connect(mg); s.start(0); });
-  const r=await off.startRendering(); const L0=r.getChannelData(0), R0=r.getChannelData(1); let pk=0; for(let i=0;i<L0.length;i++){ pk=Math.max(pk,Math.abs(L0[i]),Math.abs(R0[i])); }
-  const k=pk>0.98?0.98/pk:1, n=L0.length, ab=new ArrayBuffer(44+n*4), v=new DataView(ab); const ws=(o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); };
+  const r=await off.startRendering(), L0=r.getChannelData(0), R0=r.getChannelData(1); let pk=0; for(let i=0;i<L0.length;i++){ const v=Math.max(Math.abs(L0[i]),Math.abs(R0[i])); if(v>pk) pk=v; }
+  return {L0,R0,sr,k:pk>0.98?0.98/pk:1}; }
+function toI16(x,k,from,to){ const o=new Int16Array(to-from); for(let i=from;i<to;i++){ const s=Math.max(-1,Math.min(1,x[i]*k)); o[i-from]=s<0?s*32768:s*32767; } return o; }
+function wavBlob({L0,R0,sr,k}){ const n=L0.length, ab=new ArrayBuffer(44+n*4), v=new DataView(ab); const ws=(o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); };
   ws(0,'RIFF'); v.setUint32(4,36+n*4,true); ws(8,'WAVE'); ws(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,2,true); v.setUint32(24,sr,true); v.setUint32(28,sr*4,true); v.setUint16(32,4,true); v.setUint16(34,16,true); ws(36,'data'); v.setUint32(40,n*4,true);
-  let o=44; for(let i=0;i<n;i++){ for(const x of [L0[i],R0[i]]){ const s=Math.max(-1,Math.min(1,x*k)); v.setInt16(o,s<0?s*32768:s*32767,true); o+=2; } }
-  const url=URL.createObjectURL(new Blob([ab],{type:'audio/wav'})), a=document.createElement('a'); a.href=url; a.download='CyberStudio-Mix-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.wav'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000);
-  toast('✅ WAV descargado ('+fmtT(L)+')'); }
+  const l=toI16(L0,k,0,n), r=toI16(R0,k,0,n), d=new Int16Array(ab,44); for(let i=0;i<n;i++){ d[2*i]=l[i]; d[2*i+1]=r[i]; } return new Blob([ab],{type:'audio/wav'}); }
+let lameP=null; function loadLame(){ return lameP||(lameP=new Promise((res,rej)=>{ if(window.lamejs) return res(); const s=document.createElement('script'); s.src='./lame.min.js'; s.onload=()=>res(); s.onerror=()=>{ lameP=null; rej(new Error('no se pudo cargar el codificador MP3')); }; document.head.appendChild(s); })); }
+async function mp3Blob({L0,R0,sr,k},kbps,onProg){ await loadLame(); const rates=[48000,44100,32000]; if(!rates.includes(sr)) throw new Error('frecuencia '+sr+' Hz no compatible con MP3');
+  const enc=new lamejs.Mp3Encoder(2,sr,kbps), out=[], n=L0.length, BL=1152*40;
+  for(let i=0;i<n;i+=BL){ const e=Math.min(n,i+BL), b=enc.encodeBuffer(toI16(L0,k,i,e),toI16(R0,k,i,e)); if(b.length) out.push(new Uint8Array(b));
+    if((i/BL)%25===0){ onProg(i/n); await new Promise(r=>setTimeout(r,0)); } }
+  const f=enc.flush(); if(f.length) out.push(new Uint8Array(f)); return new Blob(out,{type:'audio/mpeg'}); }
+let exporting=false;
+async function exportMix(){ init(); if(exporting) return; const L=songLen(); if(!L){ toast('No hay pistas para exportar. Graba o importa audio primero.'); return; }
+  const fmt=$('expFmt').value, btn=$('btnExport'); exporting=true; btn.disabled=true;
+  try{ btn.textContent='⏳ Mezclando…'; const mix=await mixdown(fmt==='wav'||[48000,44100,32000].includes(ctx.sampleRate)?ctx.sampleRate:44100);
+    if(fmt==='wav'){ download(wavBlob(mix),'CyberStudio-Mix-'+stamp()+'.wav'); toast('✅ WAV descargado ('+fmtT(L)+')'); }
+    else { const kb=+fmt.split('-')[1]; const blob=await mp3Blob(mix,kb,p=>btn.textContent='⏳ MP3 '+Math.round(p*100)+'%');
+      download(blob,'CyberStudio-Mix-'+stamp()+'.mp3'); toast('✅ MP3 '+kb+' kbps descargado ('+fmtT(L)+', '+(blob.size/1048576).toFixed(1)+' MB)',3500); }
+  }catch(e){ toast('No se pudo exportar: '+e.message,4000); }
+  exporting=false; btn.disabled=false; btn.textContent='⬇ Exportar'; }
+const exportWav=()=>{ $('expFmt').value='wav'; exportMix(); };
 
 // ---- Sampler vocal + Chop ----
 let slices=null, loops={}; const SPEL=[];
@@ -537,5 +554,5 @@ async function recordSystemAudio(){
 let deferredPrompt=null; window.addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); deferredPrompt=e; document.getElementById('installBar').style.display='block'; });
 document.getElementById('installBar').onclick=async()=>{ if(deferredPrompt){ deferredPrompt.prompt(); let r=await deferredPrompt.userChoice; if(r.outcome==='accepted') document.getElementById('installBar').style.display='none'; } else { alert('Menú ⋮ > Instalar app / Agregar a pantalla de inicio'); } };
 if('serviceWorker' in navigator){ window.addEventListener('load',()=>{ navigator.serviceWorker.register('./sw.js').catch(()=>{}); }); }
-</script><footer style="text-align:center;padding:18px;color:#8888aa;font-size:12px;letter-spacing:.15em">CyberStudio · <b style="color:#00e5ff">@cybercadtm</b></footer>
+</script><footer style="text-align:center;padding:18px;color:#8888aa;font-size:12px;letter-spacing:.15em">CyberStudio · <b style="color:#00e5ff">@cybercadtm</b><br><span style="letter-spacing:0;font-size:10px">MP3 con <a href="https://lame.sourceforge.io" style="color:#8888aa">LAME</a> (lamejs, LGPL)</span></footer>
 </body></html>

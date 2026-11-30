@@ -1,7 +1,7 @@
 // CyberStudio · service worker
 // La página se busca primero en internet (así siempre ves la versión nueva) y, si no hay conexión, se usa la copia guardada.
-const CACHE = 'cyberstudio-v6';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'cyberstudio-v7';
+const FILES = ['./', './index.html', './lame.min.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(f).catch(() => null)))).then(() => self.skipWaiting()));
 });
